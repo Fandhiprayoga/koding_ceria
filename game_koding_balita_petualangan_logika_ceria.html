@@ -223,7 +223,8 @@
             sorting: 0,
             conditional: 0,
             coordinate: 0,
-            emojiCoordinate: 0
+            emojiCoordinate: 0,
+            letterCipher: 0
         };
 
         let savedProgress = null;
@@ -237,7 +238,7 @@
             stars: parseInt(localStorage.getItem('balita_koding_stars') || '0', 10) || 0,
             modeProgress: { ...defaultModeProgress, ...(savedProgress || {}) },
             soundEnabled: true,
-            currentMode: 'home', // 'home', 'pattern', 'sequence', 'direction', 'sorting', 'conditional', 'coordinate', 'emojiCoordinate'
+            currentMode: 'home', // 'home', 'pattern', 'sequence', 'direction', 'sorting', 'conditional', 'coordinate', 'emojiCoordinate', 'letterCipher'
             audioInitialized: false,
             isLocked: false,
             activeTimer: null,
@@ -248,6 +249,7 @@
         const modeCatalog = [
             { id: 'pattern',     title: 'Kereta Pola',      subtitle: 'Lanjutkan urutan gambar',   icon: '🚂', color: 'btn-orange' },
             { id: 'sequence',    title: 'Kode Warna Arah',  subtitle: 'Cocokkan warna & panah',    icon: '🎨', color: 'btn-blue' },
+            { id: 'letterCipher', title: 'Koding Huruf',    subtitle: 'Terjemahkan warna menjadi huruf', icon: '🔤', color: 'btn-purple' },
             { id: 'direction',   title: 'Arah Mobil',       subtitle: 'Susun blok panah & loop',   icon: '🚗', color: 'btn-green' },
             { id: 'sorting',     title: 'Pilih Kelompok',   subtitle: 'Kumpulkan benda sejenis',   icon: '🧺', color: 'btn-pink' },
             { id: 'conditional', title: 'Hitung Emoji',     subtitle: 'Jumlahkan angka gambar',    icon: '🧮', color: 'btn-purple' },
@@ -494,6 +496,7 @@
             const m = gameState.currentMode;
             if (m === 'pattern') renderPatternGame();
             else if (m === 'sequence') renderColorCipherGame();
+            else if (m === 'letterCipher') renderLetterCipherGame();
             else if (m === 'direction') renderDirectionGame();
             else if (m === 'sorting') renderSortingGame();
             else if (m === 'conditional') renderEmojiMathGame();
@@ -894,6 +897,117 @@
                         `Warna ${expectedItem.color.name} seharusnya panah ${expectedItem.direction.label} (${expectedItem.direction.icon}).`,
                         fullCorrectHtml
                     );
+                }, 350);
+            }
+        }
+
+        /* =========================================================================
+           KODING HURUF: TERJEMAHKAN URUTAN WARNA MENJADI HURUF
+           ========================================================================= */
+        let activeLetterCipher = null;
+        let currentLetterIndex = 0;
+
+        function generateLetterCipherChallenge() {
+            const diff = getAutoDifficulty('letterCipher');
+            const dictCount = diff === 1 ? 2 : (diff === 2 ? 3 : 4);
+            const seqLen = diff === 1 ? 3 : (diff === 2 ? 4 : 5);
+            const colors = [...CIPHER_COLORS].sort(() => Math.random() - 0.5).slice(0, dictCount);
+            const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').sort(() => Math.random() - 0.5).slice(0, dictCount);
+            const dictionary = colors.map((color, idx) => ({ color, letter: letters[idx] }));
+            const promptSequence = Array.from({ length: seqLen }, () =>
+                dictionary[Math.floor(Math.random() * dictionary.length)]
+            );
+            return { dictionary, promptSequence };
+        }
+
+        function renderLetterCipherGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.letterCipher || 0;
+            const badge = getDifficultyBadge(getAutoDifficulty('letterCipher'));
+            activeLetterCipher = generateLetterCipherChallenge();
+            currentLetterIndex = 0;
+            const dictCols = activeLetterCipher.dictionary.length === 2 ? 'grid-cols-2' :
+                             (activeLetterCipher.dictionary.length === 3 ? 'grid-cols-3' : 'grid-cols-4');
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div class="w-full bg-white/95 rounded-3xl p-3 border-4 border-purple-300 shadow-md mb-3">
+                        <div class="text-xs font-bold text-purple-700 text-center mb-2">🔑 Kamus Warna Huruf</div>
+                        <div class="grid ${dictCols} gap-2">
+                            ${activeLetterCipher.dictionary.map(entry => `
+                                <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl py-2 px-1 flex flex-col items-center justify-center">
+                                    <div class="w-8 h-8 rounded-xl ${entry.color.bg} border-2 ${entry.color.border} shadow-sm"></div>
+                                    <span class="text-xs font-bold text-slate-600">${entry.color.name}</span>
+                                    <span class="text-2xl font-bold text-purple-700 leading-none">${entry.letter}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="w-full bg-white/90 rounded-3xl p-3.5 border-4 border-amber-300 shadow-md mb-4">
+                        <div class="text-xs font-bold text-slate-500 text-center mb-2">Isi Huruf Sesuai Urutan Warna:</div>
+                        <div class="flex items-center justify-center gap-2 flex-wrap">
+                            ${activeLetterCipher.promptSequence.map((item, idx) => `
+                                <div class="flex flex-col items-center gap-1">
+                                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl ${item.color.bg} border-2 ${item.color.border} shadow-sm" aria-label="${item.color.name}"></div>
+                                    <span class="text-xs font-bold text-slate-600">${item.color.name}</span>
+                                    <div id="letter-cipher-slot-${idx}"
+                                        class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl border-2 flex items-center justify-center text-2xl font-bold transition-all
+                                        ${idx === 0 ? 'bg-amber-100 border-amber-500 animate-pulse text-amber-600' : 'bg-slate-100 border-dashed border-slate-300 text-slate-400'}">
+                                        ?
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="grid ${dictCols} gap-2.5 w-full">
+                        ${activeLetterCipher.dictionary.map(entry => `
+                            <button onclick="pickCipherLetter(this, '${entry.letter}')"
+                                class="btn-game btn-purple py-4 rounded-2xl text-white text-3xl font-bold border-2 border-white">
+                                ${entry.letter}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function pickCipherLetter(btnEl, selected) {
+            if (gameState.isLocked || !activeLetterCipher) return;
+            const expected = activeLetterCipher.promptSequence[currentLetterIndex];
+            if (!expected) return;
+
+            if (selected === expected.letter) {
+                playSFX('correct');
+                const slot = document.getElementById(`letter-cipher-slot-${currentLetterIndex}`);
+                slot.textContent = selected;
+                slot.classList.remove('bg-amber-100', 'border-amber-500', 'animate-pulse', 'text-amber-600');
+                slot.classList.add('bg-emerald-100', 'border-emerald-400', 'text-slate-800', 'animate-pop');
+                currentLetterIndex++;
+
+                if (currentLetterIndex === activeLetterCipher.promptSequence.length) {
+                    gameState.isLocked = true;
+                    gameState.activeTimer = setTimeout(() => triggerWin('Semua kode warna berhasil menjadi huruf!'), 400);
+                } else {
+                    const nextSlot = document.getElementById(`letter-cipher-slot-${currentLetterIndex}`);
+                    nextSlot.classList.remove('bg-slate-100', 'border-dashed', 'border-slate-300', 'text-slate-400');
+                    nextSlot.classList.add('bg-amber-100', 'border-amber-500', 'animate-pulse', 'text-amber-600');
+                }
+            } else {
+                gameState.isLocked = true;
+                btnEl.classList.add('animate-shake');
+                const correctHtml = activeLetterCipher.promptSequence.map(item => `
+                    <div class="flex flex-col items-center bg-white px-2 py-1 rounded-xl border border-emerald-200">
+                        <span class="w-6 h-6 rounded-md ${item.color.bg} inline-block"></span>
+                        <span class="text-xs text-slate-600">${item.color.name}</span>
+                        <span class="text-xl font-bold">${item.letter}</span>
+                    </div>
+                `).join('');
+                gameState.activeTimer = setTimeout(() => {
+                    triggerWrong(`Warna ${expected.color.name} adalah huruf ${expected.letter}.`, correctHtml);
                 }, 350);
             }
         }

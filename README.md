@@ -6,6 +6,7 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 
 - **Kereta Pola** - Melanjutkan urutan gambar dan mengenali pola berulang.
 - **Kode Warna Arah** - Memasangkan warna dengan arah panah.
+- **Koding Huruf** - Menerjemahkan urutan warna menjadi huruf menggunakan kamus warna. Jumlah warna dan panjang urutan bertambah pada setiap tahap.
 - **Arah Mobil** - Menyusun blok arah dan loop untuk menggerakkan mobil.
 - **Pilih Kelompok** - Mengelompokkan benda berdasarkan kategori.
 - **Hitung Emoji** - Berlatih penjumlahan menggunakan emoji.
