@@ -385,6 +385,10 @@
                 const now = Tone.now();
                 if (type === 'tap') {
                     synth.triggerAttackRelease("C5", "16n", now);
+                } else if (type === 'clockTick') {
+                    synth.triggerAttackRelease("D5", "32n", now, 0.35);
+                } else if (type === 'countdown') {
+                    synth.triggerAttackRelease("G5", "16n", now);
                 } else if (type === 'correct') {
                     synth.triggerAttackRelease(["E5", "G5"], "8n", now);
                 } else if (type === 'wrong') {
@@ -468,6 +472,13 @@
                 clearInterval(gameState.activeTimer);
                 clearTimeout(gameState.activeTimer);
                 gameState.activeTimer = null;
+            }
+        }
+
+        function playCountdownTick(challenge, remaining) {
+            if (remaining > 0 && remaining !== challenge.lastCountdownSecond) {
+                challenge.lastCountdownSecond = remaining;
+                playSFX(remaining <= 5 ? 'countdown' : 'clockTick');
             }
         }
 
@@ -1881,6 +1892,7 @@
         function updateMathTimer() {
             const remaining = Math.max(0, Math.ceil((activeMathChallenge.deadline - Date.now()) / 1000));
             document.getElementById('math-timer').textContent = `⏱️ Sisa waktu: ${remaining} detik`;
+            playCountdownTick(activeMathChallenge, remaining);
             if (remaining === 0) {
                 triggerWrong('Waktu habis! Yuk, hitung bersama dan coba soal baru.', `<span>${mathEquation()}</span>`);
             }
@@ -1989,6 +2001,7 @@
         function updateEmojiCountTimer() {
             const remaining = Math.max(0, Math.ceil((activeEmojiCount.deadline - Date.now()) / 1000));
             document.getElementById('emoji-count-timer').textContent = `⏱️ Sisa waktu: ${remaining} detik`;
+            playCountdownTick(activeEmojiCount, remaining);
             if (remaining === 0) {
                 finishEmojiCountWrong('Waktu habis! Yuk, hitung bersama dan coba soal baru.');
             }

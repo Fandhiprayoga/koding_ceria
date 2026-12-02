@@ -17,6 +17,7 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 - Tingkat kesulitan otomatis: Mudah, Sedang, dan Pintar.
 - Sistem bintang dan pencatatan progres soal yang sudah selesai.
 - Efek konfeti dan suara permainan.
+- Bunyi jam berdetik sejak awal pada Tebak Matematika dan Cari dan Hitung, dengan bunyi berbeda pada lima detik terakhir; mengikuti tombol efek suara.
 - Laporan progres untuk orang tua dengan parental gate.
 - Penyimpanan progres dan pengaturan suara menggunakan `localStorage`.
 
