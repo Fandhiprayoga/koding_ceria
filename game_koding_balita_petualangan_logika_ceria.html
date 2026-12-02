@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Koding Ceria - Game Logika Balita</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js untuk efek suara ramah anak tanpa aset eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Font Fredoka untuk tipografi bulat & ramah balita -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Fredoka', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        /* Tombol 3D ala game kasual mobile agar terasa membal saat disentuh */
+        .btn-game {
+            transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.1s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
+        }
+        .btn-game:active {
+            transform: translateY(4px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+        }
+
+        /* Variasi Warna Tombol 3D */
+        .btn-orange { background: linear-gradient(180deg, #ffb703 0%, #fb8500 100%); box-shadow: 0 6px 0 #c96a00; }
+        .btn-blue   { background: linear-gradient(180deg, #4cc9f0 0%, #4361ee 100%); box-shadow: 0 6px 0 #2b44b5; }
+        .btn-green  { background: linear-gradient(180deg, #52b788 0%, #2d6a4f 100%); box-shadow: 0 6px 0 #1b4332; }
+        .btn-pink   { background: linear-gradient(180deg, #ff758f 0%, #ff4d6d 100%); box-shadow: 0 6px 0 #c9184a; }
+        .btn-purple { background: linear-gradient(180deg, #b5179e 0%, #7209b7 100%); box-shadow: 0 6px 0 #480ca8; }
+
+        /* Animasi Memantul & Getar Lembut */
+        @keyframes bounceGentle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-bounce-gentle {
+            animation: bounceGentle 2s infinite ease-in-out;
+        }
+
+        @keyframes shakeGentle {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px) rotate(-2deg); }
+            75% { transform: translateX(8px) rotate(2deg); }
+        }
+        .animate-shake {
+            animation: shakeGentle 0.35s ease-in-out;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.6); opacity: 0; }
+            80% { transform: scale(1.06); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Latar belakang langit & padang rumput ceria */
+        .bg-playful {
+            background: radial-gradient(circle at 20% 15%, #fff9db 0%, #e0f7fa 45%, #d8f3dc 100%);
+        }
+    </style>
+</head>
+<body class="bg-playful min-h-[100dvh] w-full flex flex-col items-center justify-between text-slate-800 relative">
+
+    <!-- Canvas Konfeti Perayaan -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+    <!-- Header / HUD Game (Skor Bintang, Tombol Home & Efek Suara) -->
+    <header class="w-full max-w-md px-4 pt-3 pb-2 flex items-center justify-between z-20 shrink-0">
+        <button id="btn-home" onclick="goHome()" aria-label="Menu Utama"
+            class="btn-game btn-orange w-13 h-13 sm:w-14 sm:h-14 p-3 rounded-2xl flex items-center justify-center text-white text-2xl font-bold border-2 border-white">
+            🏠
+        </button>
+
+        <!-- Koleksi Bintang Gamifikasi -->
+        <div class="bg-white/95 backdrop-blur-sm px-5 py-2 rounded-full shadow-md border-4 border-amber-300 flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl animate-bounce-gentle">⭐</span>
+            <span id="star-count" class="text-2xl font-bold text-amber-500">0</span>
+        </div>
+
+        <!-- Tombol Efek Suara -->
+        <button id="btn-sound" onclick="toggleSound()" aria-label="Efek Suara"
+            class="btn-game btn-blue w-13 h-13 sm:w-14 sm:h-14 p-3 rounded-2xl flex items-center justify-center text-white text-2xl font-bold border-2 border-white">
+            🔊
+        </button>
+    </header>
+
+    <!-- Kontainer Utama Aplikasi (Mobile-First Max Width) -->
+    <main id="app-container" class="w-full max-w-md flex-1 flex flex-col items-center justify-center px-4 py-3 z-10">
+        <!-- Konten Dinamis Dimuat di Sini -->
+    </main>
+
+    <!-- Modal Pengaman Parental Gate (Hitungan Sederhana) -->
+    <div id="parental-gate-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-40 p-4">
+        <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center border-4 border-slate-300 shadow-2xl animate-pop">
+            <div class="text-5xl mb-2">🔒</div>
+            <h2 class="text-2xl font-bold text-slate-800 mb-1">Area Orang Tua</h2>
+            <p class="text-sm text-slate-600 mb-4">Jawab soal berikut untuk membuka laporan belajar anak:</p>
+            <div id="gate-question" class="text-3xl font-bold text-sky-600 bg-sky-50 py-3 rounded-2xl border-2 border-sky-200 mb-4">
+                3 + 4 = ?
+            </div>
+            <div id="gate-options" class="grid grid-cols-3 gap-3 mb-4"></div>
+            <button onclick="closeParentalGate()" class="text-slate-500 font-bold py-2 px-4 rounded-xl hover:bg-slate-100">
+                Batal
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Dashboard Parental Mode -->
+    <div id="parental-dashboard-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-40 p-4">
+        <div class="bg-white rounded-3xl p-5 w-full max-w-md border-4 border-sky-300 shadow-2xl animate-pop max-h-[88dvh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b-2 border-slate-100 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-3xl">📊</span>
+                    <div class="text-left">
+                        <h2 class="text-xl font-bold text-slate-800 leading-tight">Progres Belajar Anak</h2>
+                        <p class="text-xs text-slate-500">Mode Endless Otomatis Meningkat</p>
+                    </div>
+                </div>
+                <button onclick="closeParentalDashboard()" class="w-10 h-10 rounded-full bg-slate-100 text-slate-600 font-bold text-lg">✕</button>
+            </div>
+
+            <!-- Ringkasan Total -->
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 text-center">
+                    <div class="text-xs font-bold text-amber-700">Total Bintang</div>
+                    <div id="parent-total-stars" class="text-2xl font-bold text-amber-500 mt-0.5">⭐ 0</div>
+                </div>
+                <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 text-center">
+                    <div class="text-xs font-bold text-emerald-700">Total Soal Selesai</div>
+                    <div id="parent-total-solved" class="text-2xl font-bold text-emerald-600 mt-0.5">✅ 0</div>
+                </div>
+            </div>
+
+            <!-- Rincian Per Kategori Koding -->
+            <div id="parent-progress-list" class="space-y-2.5 mb-5 text-left">
+                <!-- Diisi dinamis via JS -->
+            </div>
+
+            <!-- Konfirmasi Reset Progres (Tanpa browser confirm()) -->
+            <div id="reset-section" class="border-t-2 border-slate-100 pt-4">
+                <button id="btn-ask-reset" onclick="showResetConfirm()"
+                    class="w-full py-3 rounded-2xl bg-rose-50 text-rose-600 border-2 border-rose-200 font-bold text-sm hover:bg-rose-100 transition">
+                    🗑️ Reset Semua Progres Belajar
+                </button>
+                <div id="reset-confirm-box" class="hidden bg-rose-50 border-2 border-rose-300 rounded-2xl p-3 text-center">
+                    <p class="text-xs font-bold text-rose-700 mb-2.5">Yakin ingin menghapus semua bintang dan mengulang soal dari awal?</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="cancelResetConfirm()" class="py-2 rounded-xl bg-white text-slate-600 font-bold text-xs border border-slate-300">
+                            Batal
+                        </button>
+                        <button onclick="executeResetProgress()" class="py-2 rounded-xl bg-rose-600 text-white font-bold text-xs shadow-sm">
+                            Ya, Hapus Progres
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Perayaan Menang Soal -->
+    <div id="win-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-40 p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-7 w-full max-w-sm text-center border-4 border-amber-300 shadow-2xl animate-pop">
+            <div class="text-6xl mb-2 animate-bounce-gentle">🏆</div>
+            <h2 class="text-3xl font-bold text-amber-500 mb-1">HEBAT!</h2>
+            <p id="win-subtitle" class="text-base sm:text-lg text-slate-600 font-medium mb-4">Kamu berhasil menyelesaikannya!</p>
+            <div class="flex justify-center gap-2 text-4xl mb-6">
+                <span class="animate-pop" style="animation-delay: 0.1s">⭐</span>
+            </div>
+            <button onclick="nextChallenge()"
+                class="btn-game btn-green w-full py-4 rounded-2xl text-white text-2xl font-bold border-2 border-white flex items-center justify-center gap-3">
+                <span>LANJUT</span> <span>➡️</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Belajar dari Kesalahan (Notifikasi Salah + Jawaban Benar + Ganti Soal Baru) -->
+    <div id="wrong-modal" class="fixed inset-0 bg-black/55 backdrop-blur-sm hidden items-center justify-center z-40 p-4">
+        <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center border-4 border-rose-300 shadow-2xl animate-pop">
+            <div class="text-5xl mb-2">💡</div>
+            <h2 class="text-2xl font-bold text-rose-500 mb-1">Belum Tepat, Yuk Belajar!</h2>
+            <p id="wrong-reason" class="text-sm text-slate-600 font-medium mb-3">Jangan menyerah, lihat jawaban yang benar di bawah ini:</p>
+            
+            <!-- Kotak Penjelasan Jawaban Benar -->
+            <div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3.5 mb-5">
+                <div class="text-xs font-bold text-emerald-700 mb-1.5">✅ Jawaban yang Benar:</div>
+                <div id="wrong-correct-answer" class="text-2xl sm:text-3xl font-bold text-slate-800 flex items-center justify-center gap-2 flex-wrap">
+                </div>
+            </div>
+
+            <button onclick="retryWithNewChallenge()"
+                class="btn-game btn-orange w-full py-3.5 rounded-2xl text-white text-lg sm:text-xl font-bold border-2 border-white flex items-center justify-center gap-2">
+                <span>🔄</span> <span>COBA SOAL BARU</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           1. STATE GLOBAL & SISTEM PENYIMPANAN PROGRES ENDLESS
+           ========================================================================= */
+        const defaultModeProgress = {
+            pattern: 0,
+            sequence: 0,
+            direction: 0,
+            sorting: 0,
+            conditional: 0,
+            coordinate: 0,
+            emojiCoordinate: 0
+        };
+
+        let savedProgress = null;
+        try {
+            savedProgress = JSON.parse(localStorage.getItem('balita_koding_progress'));
+        } catch (e) {
+            savedProgress = null;
+        }
+
+        const gameState = {
+            stars: parseInt(localStorage.getItem('balita_koding_stars') || '0', 10) || 0,
+            modeProgress: { ...defaultModeProgress, ...(savedProgress || {}) },
+            soundEnabled: true,
+            currentMode: 'home', // 'home', 'pattern', 'sequence', 'direction', 'sorting', 'conditional', 'coordinate', 'emojiCoordinate'
+            audioInitialized: false,
+            isLocked: false,
+            activeTimer: null,
+            gateAnswer: 0,
+            challengeSalt: 0 // Pengacak agar soal selalu berubah ketika salah atau lanjut
+        };
+
+        const modeCatalog = [
+            { id: 'pattern',     title: 'Kereta Pola',      subtitle: 'Lanjutkan urutan gambar',   icon: '🚂', color: 'btn-orange' },
+            { id: 'sequence',    title: 'Kode Warna Arah',  subtitle: 'Cocokkan warna & panah',    icon: '🎨', color: 'btn-blue' },
+            { id: 'direction',   title: 'Arah Mobil',       subtitle: 'Susun blok panah & loop',   icon: '🚗', color: 'btn-green' },
+            { id: 'sorting',     title: 'Pilih Kelompok',   subtitle: 'Kumpulkan benda sejenis',   icon: '🧺', color: 'btn-pink' },
+            { id: 'conditional', title: 'Hitung Emoji',     subtitle: 'Jumlahkan angka gambar',    icon: '🧮', color: 'btn-purple' },
+            { id: 'coordinate',      title: 'Koordinat Emoji', subtitle: 'Tebak posisi kotak A1, B2',             icon: '🧭', color: 'btn-blue' },
+            { id: 'emojiCoordinate', title: 'Tebak Emoji',     subtitle: 'Cari emoji pada koordinat yang ditampilkan', icon: '🎯', color: 'btn-purple' }
+        ];
+
+        // Menentukan tahap kesulitan (1: Mudah, 2: Sedang, 3: Pintar) secara otomatis
+        function getAutoDifficulty(mode) {
+            const solved = gameState.modeProgress[mode] || 0;
+            if (solved < 3) return 1;
+            if (solved < 6) return 2;
+            return 3;
+        }
+
+        function getDifficultyBadge(diff) {
+            if (diff === 1) return { label: 'Tahap 1 • Mudah', color: 'bg-emerald-100 text-emerald-700 border-emerald-300' };
+            if (diff === 2) return { label: 'Tahap 2 • Sedang', color: 'bg-amber-100 text-amber-700 border-amber-300' };
+            return { label: 'Tahap 3 • Pintar', color: 'bg-purple-100 text-purple-700 border-purple-300' };
+        }
+
+        const appContainer = document.getElementById('app-container');
+        const starCountEl = document.getElementById('star-count');
+
+        function saveProgress() {
+            try {
+                localStorage.setItem('balita_koding_stars', String(gameState.stars));
+                localStorage.setItem('balita_koding_progress', JSON.stringify(gameState.modeProgress));
+            } catch (e) {
+                // Abaikan jika penyimpanan lokal dibatasi browser
+            }
+        }
+
+        function updateStarDisplay() {
+            starCountEl.textContent = gameState.stars;
+        }
+
+        /* =========================================================================
+           2. AUDIO ENGINE (TONE.JS + WEB SPEECH API UNTUK BALITA)
+           ========================================================================= */
+        let synth = null;
+
+        async function initAudio() {
+            if (!gameState.audioInitialized) {
+                try {
+                    await Tone.start();
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.4 }
+                    }).toDestination();
+                    gameState.audioInitialized = true;
+                } catch (e) {
+                    // Fallback aman jika browser memblokir audio
+                }
+            }
+        }
+
+        function playSFX(type) {
+            if (!gameState.soundEnabled) return;
+            initAudio();
+            if (!synth) return;
+
+            try {
+                const now = Tone.now();
+                if (type === 'tap') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease(["E5", "G5"], "8n", now);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease("F3", "8n", now);
+                    synth.triggerAttackRelease("E3", "8n", now + 0.12);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease("C5", "8n", now);
+                    synth.triggerAttackRelease("E5", "8n", now + 0.1);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.2);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.32);
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            const btn = document.getElementById('btn-sound');
+            btn.textContent = gameState.soundEnabled ? '🔊' : '🔇';
+            if (gameState.soundEnabled) playSFX('tap');
+        }
+
+        /* =========================================================================
+           3. EFEK KONFETI & MODAL PERAYAAN / BELAJAR DARI KESALAHAN
+           ========================================================================= */
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function launchConfetti() {
+            const colors = ['#ffb703', '#fb8500', '#4cc9f0', '#4361ee', '#ff4d6d', '#52b788'];
+            confettiParticles = [];
+            for (let i = 0; i < 65; i++) {
+                confettiParticles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: -20 - Math.random() * 120,
+                    size: 8 + Math.random() * 10,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedY: 3 + Math.random() * 5,
+                    speedX: -2 + Math.random() * 4,
+                    rot: Math.random() * 360,
+                    rotSpeed: -5 + Math.random() * 10
+                });
+            }
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            let active = false;
+            confettiParticles.forEach(p => {
+                p.y += p.speedY;
+                p.x += p.speedX;
+                p.rot += p.rotSpeed;
+                if (p.y < confettiCanvas.height + 30) active = true;
+
+                cCtx.save();
+                cCtx.translate(p.x, p.y);
+                cCtx.rotate((p.rot * Math.PI) / 180);
+                cCtx.fillStyle = p.color;
+                cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+                cCtx.restore();
+            });
+            if (active) {
+                confettiAnimId = requestAnimationFrame(animateConfetti);
+            } else {
+                cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            }
+        }
+
+        function clearActiveTimers() {
+            if (gameState.activeTimer) {
+                clearInterval(gameState.activeTimer);
+                clearTimeout(gameState.activeTimer);
+                gameState.activeTimer = null;
+            }
+        }
+
+        function triggerWin(subtitleText) {
+            gameState.isLocked = true;
+            clearActiveTimers();
+            playSFX('win');
+            launchConfetti();
+
+            const mode = gameState.currentMode;
+            const prevDiff = getAutoDifficulty(mode);
+            gameState.stars += 1;
+            gameState.modeProgress[mode] = (gameState.modeProgress[mode] || 0) + 1;
+            const newDiff = getAutoDifficulty(mode);
+            saveProgress();
+            updateStarDisplay();
+
+            const modal = document.getElementById('win-modal');
+            const sub = document.getElementById('win-subtitle');
+            if (newDiff > prevDiff) {
+                sub.textContent = `🎉 Naik ke Tahap ${newDiff}! ${subtitleText}`;
+            } else {
+                sub.textContent = `${subtitleText} (Soal #${gameState.modeProgress[mode]} Selesai)`;
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeWinModal() {
+            const modal = document.getElementById('win-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function triggerWrong(reasonText, correctAnswerHtml) {
+            gameState.isLocked = true;
+            clearActiveTimers();
+            playSFX('wrong');
+
+            document.getElementById('wrong-reason').textContent = reasonText;
+            document.getElementById('wrong-correct-answer').innerHTML = correctAnswerHtml;
+
+            const modal = document.getElementById('wrong-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeWrongModal() {
+            const modal = document.getElementById('wrong-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function goHome() {
+            playSFX('tap');
+            clearActiveTimers();
+            closeWinModal();
+            closeWrongModal();
+            gameState.currentMode = 'home';
+            gameState.isLocked = false;
+            renderHome();
+        }
+
+        function startMode(mode) {
+            playSFX('tap');
+            clearActiveTimers();
+            closeWrongModal();
+            gameState.currentMode = mode;
+            gameState.isLocked = false;
+            loadCurrentGame();
+        }
+
+        function nextChallenge() {
+            playSFX('tap');
+            closeWinModal();
+            gameState.challengeSalt += 1;
+            gameState.isLocked = false;
+            loadCurrentGame();
+        }
+
+        function retryWithNewChallenge() {
+            playSFX('tap');
+            closeWrongModal();
+            gameState.challengeSalt += 1;
+            gameState.isLocked = false;
+            loadCurrentGame();
+        }
+
+        function loadCurrentGame() {
+            const m = gameState.currentMode;
+            if (m === 'pattern') renderPatternGame();
+            else if (m === 'sequence') renderColorCipherGame();
+            else if (m === 'direction') renderDirectionGame();
+            else if (m === 'sorting') renderSortingGame();
+            else if (m === 'conditional') renderEmojiMathGame();
+            else if (m === 'coordinate') renderCoordinateGame();
+            else if (m === 'emojiCoordinate') renderCoordinateGame('emojiCoordinate');
+            else renderHome();
+        }
+
+        /* =========================================================================
+           4. HALAMAN UTAMA (MENU PEMILIHAN GAME + TOMBOL PARENTAL MODE)
+           ========================================================================= */
+        function renderHome() {
+            document.getElementById('btn-home').style.visibility = 'hidden';
+
+            const cardsHtml = modeCatalog.map(m => {
+                const solved = gameState.modeProgress[m.id] || 0;
+                const diff = getAutoDifficulty(m.id);
+                return `
+                    <button onclick="startMode('${m.id}')"
+                        class="btn-game ${m.color} w-full p-3.5 rounded-3xl text-white border-4 border-white flex items-center justify-between text-left">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-14 h-14 bg-white/25 rounded-2xl flex items-center justify-center text-3xl shrink-0">
+                                ${m.icon}
+                            </div>
+                            <div>
+                                <div class="text-lg sm:text-xl font-bold leading-tight">${m.title}</div>
+                                <div class="text-xs text-white/90 font-medium">${m.subtitle}</div>
+                            </div>
+                        </div>
+                        <div class="bg-black/20 px-2.5 py-1.5 rounded-2xl text-right shrink-0">
+                            <div class="text-xs font-bold">Tahap ${diff}</div>
+                            <div class="text-[11px] text-amber-200 font-bold">⭐ ${solved}</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="text-center mb-3">
+                        <div class="inline-block bg-white/90 px-4 py-1 rounded-full text-xs font-bold text-sky-600 border-2 border-sky-200 mb-1">
+                            Petualangan Logika Balita
+                        </div>
+                        <h1 class="text-3xl sm:text-4xl font-bold text-slate-800 tracking-tight">
+                            Koding <span class="text-orange-500">Ceria</span> 🎈
+                        </h1>
+                    </div>
+
+                    <div class="w-full space-y-2.5 mb-4">
+                        ${cardsHtml}
+                    </div>
+
+                    <!-- Tombol Mode Orang Tua -->
+                    <button onclick="openParentalGate()"
+                        class="bg-white/85 hover:bg-white text-slate-600 border-2 border-slate-300 px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm">
+                        <span>🔒</span> <span>Mode Orang Tua</span>
+                    </button>
+                </div>
+            `;
+        }
+
+        /* =========================================================================
+           5. MODE ORANG TUA (PARENTAL GATE & DASHBOARD PROGRES)
+           ========================================================================= */
+        function openParentalGate() {
+            playSFX('tap');
+            const a = 2 + Math.floor(Math.random() * 5);
+            const b = 3 + Math.floor(Math.random() * 5);
+            gameState.gateAnswer = a + b;
+
+            document.getElementById('gate-question').textContent = `${a} + ${b} = ?`;
+            const choices = [gameState.gateAnswer, gameState.gateAnswer + 1, gameState.gateAnswer - 2]
+                .sort(() => Math.random() - 0.5);
+
+            document.getElementById('gate-options').innerHTML = choices.map(num => `
+                <button onclick="checkParentalGate(${num})"
+                    class="btn-game bg-sky-500 text-white py-3 rounded-2xl text-2xl font-bold border-2 border-white">
+                    ${num}
+                </button>
+            `).join('');
+
+            const modal = document.getElementById('parental-gate-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeParentalGate() {
+            const modal = document.getElementById('parental-gate-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function checkParentalGate(num) {
+            if (num === gameState.gateAnswer) {
+                playSFX('correct');
+                closeParentalGate();
+                openParentalDashboard();
+            } else {
+                playSFX('wrong');
+                closeParentalGate();
+            }
+        }
+
+        function openParentalDashboard() {
+            cancelResetConfirm();
+            const totalSolved = Object.values(gameState.modeProgress).reduce((acc, v) => acc + v, 0);
+            document.getElementById('parent-total-stars').textContent = `⭐ ${gameState.stars}`;
+            document.getElementById('parent-total-solved').textContent = `✅ ${totalSolved}`;
+
+            const listHtml = modeCatalog.map(m => {
+                const solved = gameState.modeProgress[m.id] || 0;
+                const diff = getAutoDifficulty(m.id);
+                const pct = Math.min(100, Math.round((solved / 9) * 100));
+                return `
+                    <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-bold text-sm text-slate-800">${m.icon} ${m.title}</span>
+                            <span class="text-xs font-bold text-sky-600">Tahap ${diff} • ${solved} Soal</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                            <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('parent-progress-list').innerHTML = listHtml;
+            const modal = document.getElementById('parental-dashboard-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeParentalDashboard() {
+            const modal = document.getElementById('parental-dashboard-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function showResetConfirm() {
+            document.getElementById('btn-ask-reset').classList.add('hidden');
+            document.getElementById('reset-confirm-box').classList.remove('hidden');
+        }
+
+        function cancelResetConfirm() {
+            document.getElementById('btn-ask-reset').classList.remove('hidden');
+            document.getElementById('reset-confirm-box').classList.add('hidden');
+        }
+
+        function executeResetProgress() {
+            playSFX('tap');
+            gameState.stars = 0;
+            gameState.modeProgress = { ...defaultModeProgress };
+            gameState.challengeSalt = 0;
+            saveProgress();
+            updateStarDisplay();
+            closeParentalDashboard();
+            renderHome();
+        }
+
+        /* =========================================================================
+           6. GAME 1: KERETA POLA (PATTERN RECOGNITION)
+           ========================================================================= */
+        const patternLevelsByDiff = {
+            1: [
+                { seq: ['🍎', '🍌', '🍎', '🍌'], answer: '🍎', options: ['🍎', '🍇'] },
+                { seq: ['🐶', '🐱', '🐶', '🐱'], answer: '🐶', options: ['🐸', '🐶'] },
+                { seq: ['🔴', '🟡', '🔴', '🟡'], answer: '🔴', options: ['🔴', '🔵'] }
+            ],
+            2: [
+                { seq: ['🍓', '🍓', '🍊', '🍓', '🍓'], answer: '🍊', options: ['🍓', '🍊', '🍉'] },
+                { seq: ['🚗', '🚌', '🚗', '🚌', '🚗'], answer: '🚌', options: ['🚗', '🚌', '🚲'] },
+                { seq: ['⭐', '🌙', '⭐', '🌙', '⭐'], answer: '🌙', options: ['☀️', '⭐', '🌙'] }
+            ],
+            3: [
+                { seq: ['🦁', '🐘', '🦒', '🦁', '🐘'], answer: '🦒', options: ['🦁', '🐘', '🦒'] },
+                { seq: ['🔺', '🟦', '🟢', '🔺', '🟦'], answer: '🟢', options: ['🔺', '🟦', '🟢'] },
+                { seq: ['🍉', '🍍', '🥝', '🍉', '🍍'], answer: '🥝', options: ['🍉', '🍍', '🥝'] }
+            ]
+        };
+
+        function renderPatternGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.pattern || 0;
+            const diff = getAutoDifficulty('pattern');
+            const badge = getDifficultyBadge(diff);
+            const list = patternLevelsByDiff[diff];
+            const level = list[(solved + gameState.challengeSalt) % list.length];
+
+            const optionCols = level.options.length === 2 ? 'grid-cols-2 max-w-xs' : 'grid-cols-3';
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+
+                    <div class="bg-white/95 px-4 py-2 rounded-2xl shadow-sm border-2 border-amber-200 mb-4 flex items-center gap-2">
+                        <span class="text-base font-bold text-slate-700">Lanjutkan Pola Kereta!</span>
+                    </div>
+
+                    <!-- Rangkaian Gerbong Kereta -->
+                    <div class="w-full bg-white/90 rounded-3xl p-4 border-4 border-orange-300 shadow-lg mb-6">
+                        <div class="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+                            <span class="text-3xl sm:text-4xl">🚂</span>
+                            ${level.seq.map(item => `
+                                <div class="w-12 h-12 sm:w-14 sm:h-14 bg-orange-50 border-3 border-orange-200 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl shadow-sm">
+                                    ${item}
+                                </div>
+                            `).join('')}
+                            <div id="pattern-target-slot"
+                                class="w-12 h-12 sm:w-14 sm:h-14 bg-amber-100 border-4 border-dashed border-amber-400 rounded-2xl flex items-center justify-center text-3xl font-bold text-amber-500 animate-pulse">
+                                ?
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pilihan Jawaban -->
+                    <div class="grid ${optionCols} gap-3 w-full">
+                        ${level.options.map(opt => `
+                            <button onclick="checkPatternAnswer(this, '${opt}', '${level.answer}')"
+                                class="btn-game bg-white border-4 border-sky-200 rounded-3xl py-4 flex items-center justify-center text-5xl shadow-md">
+                                ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function checkPatternAnswer(btnEl, selected, correct) {
+            if (gameState.isLocked) return;
+            if (selected === correct) {
+                playSFX('correct');
+                const slot = document.getElementById('pattern-target-slot');
+                slot.textContent = selected;
+                slot.classList.remove('border-dashed', 'animate-pulse', 'text-amber-500');
+                slot.classList.add('bg-emerald-100', 'border-emerald-400', 'animate-pop');
+                setTimeout(() => triggerWin("Pola keretanya pas sekali!"), 450);
+            } else {
+                btnEl.classList.add('animate-shake', 'border-rose-400', 'bg-rose-50');
+                setTimeout(() => {
+                    triggerWrong(
+                        `Kamu memilih ${selected}, padahal urutan polanya berulang.`,
+                        `<span class="text-5xl">${correct}</span>`
+                    );
+                }, 350);
+            }
+        }
+
+        /* =========================================================================
+           7. GAME 2: KODE WARNA ARAH (COLOR DIRECTION CIPHER)
+           ========================================================================= */
+        const CIPHER_COLORS = [
+            { id: 'red',    name: 'Merah',  bg: 'bg-rose-500',    border: 'border-rose-700' },
+            { id: 'blue',   name: 'Biru',   bg: 'bg-sky-500',     border: 'border-sky-700' },
+            { id: 'green',  name: 'Hijau',  bg: 'bg-emerald-500', border: 'border-emerald-700' },
+            { id: 'yellow', name: 'Kuning', bg: 'bg-amber-400',   border: 'border-amber-600' }
+        ];
+
+        const CIPHER_DIRS = [
+            { dir: 'UP',    icon: '⬆️', label: 'Atas' },
+            { dir: 'DOWN',  icon: '⬇️', label: 'Bawah' },
+            { dir: 'LEFT',  icon: '⬅️', label: 'Kiri' },
+            { dir: 'RIGHT', icon: '➡️', label: 'Kanan' }
+        ];
+
+        let activeColorCipher = null;
+        let currentCipherIndex = 0;
+
+        function generateColorCipherChallenge() {
+            const diff = getAutoDifficulty('sequence');
+            const dictCount = diff === 1 ? 2 : (diff === 2 ? 3 : 4);
+            const seqLen = diff === 1 ? 3 : (diff === 2 ? 4 : 5);
+
+            // Acak warna & panah arah
+            const shuffledColors = [...CIPHER_COLORS].sort(() => Math.random() - 0.5).slice(0, dictCount);
+            const shuffledDirs = [...CIPHER_DIRS].sort(() => Math.random() - 0.5).slice(0, dictCount);
+
+            const dictionary = shuffledColors.map((c, idx) => ({
+                color: c,
+                direction: shuffledDirs[idx]
+            }));
+
+            // Susun soal deretan warna
+            const promptSequence = [];
+            for (let i = 0; i < seqLen; i++) {
+                const pick = dictionary[Math.floor(Math.random() * dictionary.length)];
+                promptSequence.push(pick);
+            }
+
+            return { dictionary, promptSequence };
+        }
+
+        function renderColorCipherGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.sequence || 0;
+            const diff = getAutoDifficulty('sequence');
+            const badge = getDifficultyBadge(diff);
+
+            activeColorCipher = generateColorCipherChallenge();
+            currentCipherIndex = 0;
+
+            const dictCols = activeColorCipher.dictionary.length === 2 ? 'grid-cols-2' :
+                             (activeColorCipher.dictionary.length === 3 ? 'grid-cols-3' : 'grid-cols-4');
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+
+                    <!-- Kamus Kode Warna Acak -->
+                    <div class="w-full bg-white/95 rounded-3xl p-3 border-4 border-sky-300 shadow-md mb-3">
+                        <div class="text-xs font-bold text-sky-700 text-center mb-2">🔑 Kamus Kode Warna</div>
+                        <div class="grid ${dictCols} gap-2">
+                            ${activeColorCipher.dictionary.map(entry => `
+                                <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl py-2 px-1 flex flex-col items-center justify-center">
+                                    <div class="w-8 h-8 rounded-xl ${entry.color.bg} border-2 ${entry.color.border} shadow-sm mb-1"></div>
+                                    <span class="text-2xl leading-none">${entry.direction.icon}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Soal Urutan Warna & Slot Panah -->
+                    <div class="w-full bg-white/90 rounded-3xl p-3.5 border-4 border-amber-300 shadow-md mb-4">
+                        <div class="text-xs font-bold text-slate-500 text-center mb-2">Isi Panah Sesuai Urutan Warna:</div>
+                        <div class="flex items-center justify-center gap-2 flex-wrap">
+                            ${activeColorCipher.promptSequence.map((item, idx) => `
+                                <div class="flex flex-col items-center gap-1.5">
+                                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl ${item.color.bg} border-3 ${item.color.border} shadow-sm"></div>
+                                    <div id="cipher-slot-${idx}"
+                                        class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl border-3 flex items-center justify-center text-2xl font-bold transition-all
+                                        ${idx === 0 ? 'bg-amber-100 border-amber-500 animate-pulse text-amber-600' : 'bg-slate-100 border-dashed border-slate-300 text-slate-400'}">
+                                        ?
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Tombol Input Panah Arah -->
+                    <div class="grid grid-cols-4 gap-2.5 w-full">
+                        ${CIPHER_DIRS.map(d => `
+                            <button onclick="pickCipherDirection(this, '${d.dir}', '${d.icon}')"
+                                class="btn-game btn-blue py-4 rounded-2xl text-white text-3xl font-bold border-2 border-white flex flex-col items-center justify-center">
+                                <span>${d.icon}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function pickCipherDirection(btnEl, selectedDir, selectedIcon) {
+            if (gameState.isLocked || !activeColorCipher) return;
+
+            const expectedItem = activeColorCipher.promptSequence[currentCipherIndex];
+            if (!expectedItem) return;
+
+            if (selectedDir === expectedItem.direction.dir) {
+                playSFX('correct');
+                const slot = document.getElementById(`cipher-slot-${currentCipherIndex}`);
+                if (slot) {
+                    slot.textContent = selectedIcon;
+                    slot.classList.remove('bg-amber-100', 'border-amber-500', 'animate-pulse', 'text-amber-600');
+                    slot.classList.add('bg-emerald-100', 'border-emerald-400', 'text-slate-800', 'animate-pop');
+                }
+
+                currentCipherIndex++;
+
+                if (currentCipherIndex >= activeColorCipher.promptSequence.length) {
+                    setTimeout(() => triggerWin("Semua kode warna berhasil diterjemahkan!"), 400);
+                } else {
+                    const nextSlot = document.getElementById(`cipher-slot-${currentCipherIndex}`);
+                    if (nextSlot) {
+                        nextSlot.classList.remove('bg-slate-100', 'border-dashed', 'border-slate-300', 'text-slate-400');
+                        nextSlot.classList.add('bg-amber-100', 'border-amber-500', 'animate-pulse', 'text-amber-600');
+                    }
+                }
+            } else {
+                btnEl.classList.add('animate-shake');
+                const currentSlot = document.getElementById(`cipher-slot-${currentCipherIndex}`);
+                if (currentSlot) {
+                    currentSlot.classList.add('bg-rose-100', 'border-rose-400');
+                }
+                const fullCorrectHtml = activeColorCipher.promptSequence.map(item => `
+                    <div class="flex flex-col items-center bg-white px-2 py-1 rounded-xl border border-emerald-200">
+                        <span class="w-6 h-6 rounded-md ${item.color.bg} inline-block mb-0.5"></span>
+                        <span class="text-xl">${item.direction.icon}</span>
+                    </div>
+                `).join('');
+
+                setTimeout(() => {
+                    triggerWrong(
+                        `Warna ${expectedItem.color.name} seharusnya panah ${expectedItem.direction.label} (${expectedItem.direction.icon}).`,
+                        fullCorrectHtml
+                    );
+                }, 350);
+            }
+        }
+
+        /* =========================================================================
+           8. GAME 3: ARAH MOBIL (SUSUN BLOK ARAH + LOOPING & GRID DINAMIS)
+           ========================================================================= */
+        const DIR_META = {
+            UP:    { icon: '⬆️', dr: -1, dc: 0 },
+            DOWN:  { icon: '⬇️', dr: 1,  dc: 0 },
+            LEFT:  { icon: '⬅️', dr: 0,  dc: -1 },
+            RIGHT: { icon: '➡️', dr: 0,  dc: 1 }
+        };
+
+        const directionLevelsByDiff = {
+            1: [
+                {
+                    gridSize: 3, vehicle: '🚗', target: '🏁',
+                    start: { r: 2, c: 0 }, goal: { r: 2, c: 2 },
+                    obstacles: [{ r: 1, c: 1 }]
+                },
+                {
+                    gridSize: 3, vehicle: '🐰', target: '🥕',
+                    start: { r: 2, c: 0 }, goal: { r: 0, c: 2 },
+                    obstacles: [{ r: 1, c: 0 }, { r: 2, c: 2 }]
+                }
+            ],
+            2: [
+                {
+                    gridSize: 4, vehicle: '🚗', target: '🏁',
+                    start: { r: 3, c: 0 }, goal: { r: 0, c: 3 },
+                    obstacles: [{ r: 2, c: 0 }, { r: 2, c: 1 }, { r: 1, c: 2 }]
+                },
+                {
+                    gridSize: 4, vehicle: '🐝', target: '🌺',
+                    start: { r: 0, c: 0 }, goal: { r: 3, c: 3 },
+                    obstacles: [{ r: 0, c: 2 }, { r: 1, c: 1 }, { r: 2, c: 2 }]
+                }
+            ],
+            3: [
+                {
+                    gridSize: 5, vehicle: '🚀', target: '🌕',
+                    start: { r: 4, c: 0 }, goal: { r: 0, c: 4 },
+                    obstacles: [{ r: 3, c: 0 }, { r: 3, c: 1 }, { r: 2, c: 3 }, { r: 1, c: 2 }, { r: 1, c: 3 }]
+                }
+            ]
+        };
+
+        let activeDirectionLevel = null;
+        let playerPos = { r: 0, c: 0 };
+        let commandQueue = []; // [{ dir: 'RIGHT', count: 1 }]
+        let isExecutingQueue = false;
+        let activeExecIndex = -1;
+
+        // Generator level endless dengan jaminan jalur aman (random walk path)
+        function generateGuaranteedDirectionLevel(solved) {
+            const diff = getAutoDifficulty('direction');
+            const presetList = directionLevelsByDiff[diff];
+            const seed = solved + gameState.challengeSalt;
+            if (solved < 6 && gameState.challengeSalt === 0) {
+                return presetList[solved % presetList.length];
+            }
+
+            const gridSize = diff === 1 ? 3 : (diff === 2 ? 4 : 5);
+            const vehicles = [
+                { v: '🚗', t: '🏁' },
+                { v: '🐰', t: '🥕' },
+                { v: '🐝', t: '🌺' },
+                { v: '🚀', t: '🌕' },
+                { v: '⛵', t: '🏝️' }
+            ];
+            const pair = vehicles[seed % vehicles.length];
+
+            // Tentukan start dan goal pada sudut berlawanan
+            const corners = [
+                { start: { r: gridSize - 1, c: 0 }, goal: { r: 0, c: gridSize - 1 } },
+                { start: { r: 0, c: 0 }, goal: { r: gridSize - 1, c: gridSize - 1 } },
+                { start: { r: gridSize - 1, c: gridSize - 1 }, goal: { r: 0, c: 0 } }
+            ];
+            const chosen = corners[seed % corners.length];
+            const start = { ...chosen.start };
+            const goal = { ...chosen.goal };
+
+            // Ukir jalur pasti yang aman dari start ke goal
+            const safePath = new Set([`${start.r},${start.c}`, `${goal.r},${goal.c}`]);
+            let curr = { ...start };
+            while (curr.r !== goal.r || curr.c !== goal.c) {
+                const moves = [];
+                if (curr.r < goal.r) moves.push({ r: curr.r + 1, c: curr.c });
+                if (curr.r > goal.r) moves.push({ r: curr.r - 1, c: curr.c });
+                if (curr.c < goal.c) moves.push({ r: curr.r, c: curr.c + 1 });
+                if (curr.c > goal.c) moves.push({ r: curr.r, c: curr.c - 1 });
+                curr = moves[Math.floor(Math.random() * moves.length)];
+                safePath.add(`${curr.r},${curr.c}`);
+            }
+
+            // Tempatkan rintangan HANYA di luar safePath
+            const candidateObs = [];
+            for (let r = 0; r < gridSize; r++) {
+                for (let c = 0; c < gridSize; c++) {
+                    if (!safePath.has(`${r},${c}`)) {
+                        candidateObs.push({ r, c });
+                    }
+                }
+            }
+            candidateObs.sort(() => Math.random() - 0.5);
+            const maxObs = gridSize === 3 ? 2 : (gridSize === 4 ? 4 : 6);
+            const obstacles = candidateObs.slice(0, Math.min(maxObs, candidateObs.length));
+
+            return {
+                gridSize,
+                vehicle: pair.v,
+                target: pair.t,
+                start,
+                goal,
+                obstacles
+            };
+        }
+
+        function renderDirectionGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.direction || 0;
+            const diff = getAutoDifficulty('direction');
+            const badge = getDifficultyBadge(diff);
+
+            activeDirectionLevel = generateGuaranteedDirectionLevel(solved);
+            playerPos = { ...activeDirectionLevel.start };
+            commandQueue = [];
+            isExecutingQueue = false;
+            activeExecIndex = -1;
+
+            const n = activeDirectionLevel.gridSize;
+            const gridColsClass = n === 3 ? 'grid-cols-3' : (n === 4 ? 'grid-cols-4' : 'grid-cols-5');
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label} (${n}×${n})</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+
+                    <!-- Papan Grid Dinamis (3x3, 4x4, atau 5x5) -->
+                    <div id="grid-board" class="grid ${gridColsClass} gap-1.5 bg-emerald-200 p-2.5 rounded-3xl border-4 border-emerald-400 shadow-lg w-full max-w-[310px] mb-3">
+                    </div>
+
+                    <!-- Area Antrean Blok Kode & Looping -->
+                    <div class="w-full bg-white/95 rounded-2xl p-2.5 border-3 border-sky-300 shadow-sm mb-3">
+                        <div class="flex items-center justify-between mb-1.5 px-1">
+                            <span class="text-xs font-bold text-slate-600">🧩 Kode Perintah (Maks 8):</span>
+                            <button onclick="clearCommandQueue()" class="text-xs font-bold text-rose-500 bg-rose-50 px-2 py-0.5 rounded-lg border border-rose-200">
+                                🗑️ Hapus
+                            </button>
+                        </div>
+                        <div id="command-queue-box" class="min-h-[48px] flex items-center gap-1.5 flex-wrap bg-slate-50 p-2 rounded-xl border-2 border-dashed border-slate-300">
+                            <span class="text-xs text-slate-400 font-medium">Tekan panah di bawah untuk menyusun...</span>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Blok Panah & Tombol Looping -->
+                    <div class="grid grid-cols-5 gap-1.5 w-full mb-2.5">
+                        <button onclick="addCommandBlock('LEFT')" class="btn-game btn-blue py-3 rounded-2xl text-white text-2xl font-bold border-2 border-white">⬅️</button>
+                        <button onclick="addCommandBlock('UP')" class="btn-game btn-blue py-3 rounded-2xl text-white text-2xl font-bold border-2 border-white">⬆️</button>
+                        <button onclick="addCommandBlock('DOWN')" class="btn-game btn-blue py-3 rounded-2xl text-white text-2xl font-bold border-2 border-white">⬇️</button>
+                        <button onclick="addCommandBlock('RIGHT')" class="btn-game btn-blue py-3 rounded-2xl text-white text-2xl font-bold border-2 border-white">➡️</button>
+                        <button onclick="toggleLoopOnLastBlock()"
+                            class="btn-game btn-purple py-2 rounded-2xl text-white font-bold border-2 border-white flex flex-col items-center justify-center leading-tight">
+                            <span class="text-lg">🔁</span>
+                            <span class="text-[10px]">LOOP</span>
+                        </button>
+                    </div>
+
+                    <!-- Tombol Jalankan Kode -->
+                    <button onclick="runCommandQueue()"
+                        class="btn-game btn-green w-full py-3 rounded-2xl text-white text-xl font-bold border-2 border-white flex items-center justify-center gap-2">
+                        <span>▶️</span> <span>JALANKAN KODE</span>
+                    </button>
+                </div>
+            `;
+
+            drawGridBoard();
+        }
+
+        function drawGridBoard() {
+            const board = document.getElementById('grid-board');
+            if (!board || !activeDirectionLevel) return;
+
+            const n = activeDirectionLevel.gridSize;
+            const emojiSize = n === 3 ? 'text-4xl' : (n === 4 ? 'text-3xl' : 'text-2xl');
+            let cellsHtml = '';
+
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    const isPlayer = (playerPos.r === r && playerPos.c === c);
+                    const isGoal = (activeDirectionLevel.goal.r === r && activeDirectionLevel.goal.c === c);
+                    const isObs = activeDirectionLevel.obstacles.some(o => o.r === r && o.c === c);
+
+                    let content = '';
+                    let cellBg = 'bg-white/95';
+
+                    if (isPlayer) {
+                        content = activeDirectionLevel.vehicle;
+                        cellBg = 'bg-amber-100 border-amber-400';
+                    } else if (isGoal) {
+                        content = activeDirectionLevel.target;
+                        cellBg = 'bg-sky-100 border-sky-300';
+                    } else if (isObs) {
+                        content = '🪨';
+                        cellBg = 'bg-slate-200 border-slate-300';
+                    }
+
+                    cellsHtml += `
+                        <div class="aspect-square ${cellBg} rounded-xl border-2 flex items-center justify-center ${emojiSize} shadow-sm transition-all">
+                            ${content}
+                        </div>
+                    `;
+                }
+            }
+            board.innerHTML = cellsHtml;
+        }
+
+        function renderCommandQueue() {
+            const box = document.getElementById('command-queue-box');
+            if (!box) return;
+
+            if (commandQueue.length === 0) {
+                box.innerHTML = `<span class="text-xs text-slate-400 font-medium">Tekan panah di bawah untuk menyusun...</span>`;
+                return;
+            }
+
+            box.innerHTML = commandQueue.map((blk, idx) => {
+                const isRunning = idx === activeExecIndex;
+                const activeRing = isRunning ? 'ring-4 ring-amber-400 scale-105 bg-amber-50' : 'bg-white';
+                const loopBadge = blk.count > 1
+                    ? `<span class="ml-0.5 bg-purple-600 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">🔁×${blk.count}</span>`
+                    : '';
+                return `
+                    <button onclick="removeCommandBlock(${idx})"
+                        class="${activeRing} border-2 border-sky-300 px-2 py-1 rounded-xl flex items-center text-lg shadow-xs">
+                        <span>${DIR_META[blk.dir].icon}</span>
+                        ${loopBadge}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function addCommandBlock(dir) {
+            if (gameState.isLocked || isExecutingQueue) return;
+            if (commandQueue.length >= 8) {
+                playSFX('wrong');
+                return;
+            }
+            playSFX('tap');
+            commandQueue.push({ dir, count: 1 });
+            renderCommandQueue();
+        }
+
+        function toggleLoopOnLastBlock() {
+            if (gameState.isLocked || isExecutingQueue) return;
+            if (commandQueue.length === 0) {
+                playSFX('wrong');
+                return;
+            }
+            playSFX('tap');
+            const last = commandQueue[commandQueue.length - 1];
+            const maxLoop = activeDirectionLevel ? activeDirectionLevel.gridSize - 1 : 3;
+            last.count = last.count >= maxLoop ? 1 : last.count + 1;
+            renderCommandQueue();
+        }
+
+        function removeCommandBlock(idx) {
+            if (gameState.isLocked || isExecutingQueue) return;
+            playSFX('tap');
+            commandQueue.splice(idx, 1);
+            renderCommandQueue();
+        }
+
+        function clearCommandQueue() {
+            if (gameState.isLocked || isExecutingQueue) return;
+            playSFX('tap');
+            commandQueue = [];
+            playerPos = { ...activeDirectionLevel.start };
+            drawGridBoard();
+            renderCommandQueue();
+        }
+
+        // Mencari rute terpendek (BFS) untuk ditampilkan sebagai contoh jawaban benar saat salah
+        function findShortestPathIcons(level) {
+            const n = level.gridSize;
+            const obsSet = new Set(level.obstacles.map(o => `${o.r},${o.c}`));
+            const queue = [{ r: level.start.r, c: level.start.c, path: [] }];
+            const visited = new Set([`${level.start.r},${level.start.c}`]);
+            const dirs = [
+                { dr: -1, dc: 0, icon: '⬆️' },
+                { dr: 1, dc: 0, icon: '⬇️' },
+                { dr: 0, dc: -1, icon: '⬅️' },
+                { dr: 0, dc: 1, icon: '➡️' }
+            ];
+
+            while (queue.length > 0) {
+                const curr = queue.shift();
+                if (curr.r === level.goal.r && curr.c === level.goal.c) {
+                    return curr.path;
+                }
+                for (const d of dirs) {
+                    const nr = curr.r + d.dr;
+                    const nc = curr.c + d.dc;
+                    const key = `${nr},${nc}`;
+                    if (nr >= 0 && nr < n && nc >= 0 && nc < n && !obsSet.has(key) && !visited.has(key)) {
+                        visited.add(key);
+                        queue.push({ r: nr, c: nc, path: [...curr.path, d.icon] });
+                    }
+                }
+            }
+            return ['➡️', '⬆️'];
+        }
+
+        function runCommandQueue() {
+            if (gameState.isLocked || isExecutingQueue) return;
+            if (commandQueue.length === 0) {
+                playSFX('wrong');
+                return;
+            }
+
+            isExecutingQueue = true;
+            playerPos = { ...activeDirectionLevel.start };
+            drawGridBoard();
+
+            // Uraikan blok beserta blok looping menjadi langkah-langkah berurutan
+            const expandedSteps = [];
+            commandQueue.forEach((blk, qIdx) => {
+                for (let i = 0; i < blk.count; i++) {
+                    expandedSteps.push({ dir: blk.dir, queueIndex: qIdx });
+                }
+            });
+
+            let stepIdx = 0;
+            const n = activeDirectionLevel.gridSize;
+
+            gameState.activeTimer = setInterval(() => {
+                if (stepIdx >= expandedSteps.length) {
+                    clearActiveTimers();
+                    isExecutingQueue = false;
+                    activeExecIndex = -1;
+                    renderCommandQueue();
+
+                    const samplePath = findShortestPathIcons(activeDirectionLevel);
+                    triggerWrong(
+                        "Langkahnya belum sampai ke tujuan!",
+                        samplePath.map(ic => `<span class="bg-white px-2 py-1 rounded-xl border border-emerald-200 text-2xl">${ic}</span>`).join('')
+                    );
+                    return;
+                }
+
+                const step = expandedSteps[stepIdx];
+                activeExecIndex = step.queueIndex;
+                renderCommandQueue();
+
+                const meta = DIR_META[step.dir];
+                const newR = playerPos.r + meta.dr;
+                const newC = playerPos.c + meta.dc;
+
+                const outOfBounds = newR < 0 || newR >= n || newC < 0 || newC >= n;
+                const hitObs = !outOfBounds && activeDirectionLevel.obstacles.some(o => o.r === newR && o.c === newC);
+
+                if (outOfBounds || hitObs) {
+                    clearActiveTimers();
+                    isExecutingQueue = false;
+                    activeExecIndex = -1;
+                    renderCommandQueue();
+
+                    const board = document.getElementById('grid-board');
+                    if (board) {
+                        board.classList.add('animate-shake');
+                    }
+                    const samplePath = findShortestPathIcons(activeDirectionLevel);
+                    setTimeout(() => {
+                        triggerWrong(
+                            hitObs ? "Ups, menabrak batu rintangan!" : "Ups, keluar dari jalur kotak!",
+                            samplePath.map(ic => `<span class="bg-white px-2 py-1 rounded-xl border border-emerald-200 text-2xl">${ic}</span>`).join('')
+                        );
+                    }, 350);
+                    return;
+                }
+
+                playSFX('tap');
+                playerPos = { r: newR, c: newC };
+                drawGridBoard();
+
+                if (playerPos.r === activeDirectionLevel.goal.r && playerPos.c === activeDirectionLevel.goal.c) {
+                    clearActiveTimers();
+                    isExecutingQueue = false;
+                    activeExecIndex = -1;
+                    renderCommandQueue();
+                    setTimeout(() => triggerWin("Kode berhasil membawa sampai tujuan!"), 350);
+                    return;
+                }
+
+                stepIdx++;
+            }, 460);
+        }
+
+        /* =========================================================================
+           9. GAME 4: PILIH KELOMPOK (SORTING & CLASSIFICATION)
+           ========================================================================= */
+        const sortingLevelsByDiff = {
+            1: [
+                {
+                    targetCategory: 'fruit', basketIcon: '🧺', basketLabel: 'Keranjang Buah',
+                    items: [
+                        { icon: '🍎', cat: 'fruit' },
+                        { icon: '🚗', cat: 'toy' },
+                        { icon: '🍌', cat: 'fruit' }
+                    ]
+                },
+                {
+                    targetCategory: 'red', basketIcon: '🟥', basketLabel: 'Kotak Merah',
+                    items: [
+                        { icon: '🍓', cat: 'red' },
+                        { icon: '🐸', cat: 'green' },
+                        { icon: '❤️', cat: 'red' }
+                    ]
+                }
+            ],
+            2: [
+                {
+                    targetCategory: 'animal', basketIcon: '🏡', basketLabel: 'Rumah Hewan',
+                    items: [
+                        { icon: '🐱', cat: 'animal' },
+                        { icon: '⚽', cat: 'object' },
+                        { icon: '🐰', cat: 'animal' },
+                        { icon: '👟', cat: 'object' }
+                    ]
+                },
+                {
+                    targetCategory: 'sea', basketIcon: '🌊', basketLabel: 'Hewan Laut',
+                    items: [
+                        { icon: '🐠', cat: 'sea' },
+                        { icon: '🐦', cat: 'sky' },
+                        { icon: '🐙', cat: 'sea' },
+                        { icon: '🦋', cat: 'sky' }
+                    ]
+                }
+            ],
+            3: [
+                {
+                    targetCategory: 'vehicle', basketIcon: '🛣️', basketLabel: 'Kendaraan',
+                    items: [
+                        { icon: '🚗', cat: 'vehicle' },
+                        { icon: '🍕', cat: 'food' },
+                        { icon: '🚌', cat: 'vehicle' },
+                        { icon: '🍦', cat: 'food' },
+                        { icon: '🚲', cat: 'vehicle' },
+                        { icon: '🍩', cat: 'food' }
+                    ]
+                }
+            ]
+        };
+
+        let remainingTargets = 0;
+        let currentSortingLevel = null;
+
+        function renderSortingGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.sorting || 0;
+            const diff = getAutoDifficulty('sorting');
+            const badge = getDifficultyBadge(diff);
+            const list = sortingLevelsByDiff[diff];
+            const level = list[(solved + gameState.challengeSalt) % list.length];
+            currentSortingLevel = level;
+            remainingTargets = level.items.filter(i => i.cat === level.targetCategory).length;
+
+            const gridCols = level.items.length <= 4 ? 'grid-cols-2' : 'grid-cols-3';
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+
+                    <div class="bg-white/95 px-4 py-2 rounded-2xl shadow-sm border-2 border-pink-200 mb-3 flex items-center gap-2">
+                        <span class="text-base font-bold text-slate-700">${level.basketLabel}</span>
+                    </div>
+
+                    <!-- Wadah Keranjang Tujuan -->
+                    <div id="sorting-basket" class="w-full bg-pink-100 border-4 border-pink-400 rounded-3xl p-4 mb-5 flex flex-col items-center justify-center shadow-inner transition-transform">
+                        <div class="text-5xl mb-1">${level.basketIcon}</div>
+                        <div id="collected-preview" class="flex gap-2 min-h-[36px] text-3xl"></div>
+                    </div>
+
+                    <!-- Pilihan Objek -->
+                    <div class="grid ${gridCols} gap-3 w-full">
+                        ${level.items.map(item => `
+                            <button onclick="pickSortItem(this, '${item.cat}', '${level.targetCategory}', '${item.icon}')"
+                                class="btn-game bg-white border-4 border-slate-200 rounded-3xl py-4 flex items-center justify-center text-4xl sm:text-5xl shadow-md">
+                                ${item.icon}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function pickSortItem(btnEl, cat, targetCat, icon) {
+            if (gameState.isLocked) return;
+
+            if (cat === targetCat) {
+                playSFX('correct');
+                btnEl.style.visibility = 'hidden';
+
+                const preview = document.getElementById('collected-preview');
+                const span = document.createElement('span');
+                span.textContent = icon;
+                span.className = 'animate-pop';
+                preview.appendChild(span);
+
+                const basket = document.getElementById('sorting-basket');
+                basket.classList.add('scale-105');
+                setTimeout(() => basket.classList.remove('scale-105'), 200);
+
+                remainingTargets--;
+                if (remainingTargets <= 0) {
+                    setTimeout(() => triggerWin("Semua terkumpul rapi!"), 400);
+                }
+            } else {
+                btnEl.classList.add('animate-shake', 'border-rose-400', 'bg-rose-50');
+                const correctIcons = currentSortingLevel
+                    ? currentSortingLevel.items.filter(i => i.cat === targetCat).map(i => `<span>${i.icon}</span>`).join(' ')
+                    : '';
+                const labelName = currentSortingLevel ? currentSortingLevel.basketLabel : 'kelompok yang tepat';
+
+                setTimeout(() => {
+                    triggerWrong(
+                        `${icon} bukan termasuk dalam ${labelName}.`,
+                        correctIcons
+                    );
+                }, 350);
+            }
+        }
+
+        /* =========================================================================
+           10. GAME 5: HITUNG EMOJI (KAMUS ANGKA GAMBAR & PENJUMLAHAN)
+           ========================================================================= */
+        const EMOJI_BANK = ['🍎', '🍌', '🍓', '🐶', '🐱', '🐰', '🚗', '⭐', '🍪', '🎈'];
+        let activeEmojiMath = null;
+
+        function generateEmojiMathChallenge() {
+            const diff = getAutoDifficulty('conditional');
+            const dictCount = diff === 1 ? 2 : 3;
+            const termCount = diff === 3 ? 3 : 2;
+            const maxVal = diff === 1 ? 3 : (diff === 2 ? 4 : 5);
+
+            const pickedEmojis = [...EMOJI_BANK].sort(() => Math.random() - 0.5).slice(0, dictCount);
+            const availableVals = Array.from({ length: maxVal }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+
+            const dictionary = pickedEmojis.map((emoji, idx) => ({
+                emoji,
+                value: availableVals[idx]
+            }));
+
+            const terms = [];
+            let correctAnswer = 0;
+            for (let i = 0; i < termCount; i++) {
+                const pick = dictionary[Math.floor(Math.random() * dictionary.length)];
+                terms.push(pick);
+                correctAnswer += pick.value;
+            }
+
+            // Buat 3 pilihan jawaban unik
+            const optionSet = new Set([correctAnswer]);
+            while (optionSet.size < 3) {
+                const offset = Math.floor(Math.random() * 5) - 2;
+                const candidate = correctAnswer + offset;
+                if (candidate >= 1 && candidate !== correctAnswer) {
+                    optionSet.add(candidate);
+                }
+            }
+            const options = Array.from(optionSet).sort(() => Math.random() - 0.5);
+
+            return { dictionary, terms, correctAnswer, options };
+        }
+
+        function renderEmojiMathGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.conditional || 0;
+            const diff = getAutoDifficulty('conditional');
+            const badge = getDifficultyBadge(diff);
+
+            activeEmojiMath = generateEmojiMathChallenge();
+
+            const dictCols = activeEmojiMath.dictionary.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+
+                    <!-- Kamus Angka Emoji Acak -->
+                    <div class="w-full bg-white/95 rounded-3xl p-3.5 border-4 border-purple-300 shadow-md mb-4">
+                        <div class="text-xs font-bold text-purple-700 text-center mb-2">🔢 Kamus Angka Gambar</div>
+                        <div class="grid ${dictCols} gap-2.5">
+                            ${activeEmojiMath.dictionary.map(entry => `
+                                <div class="bg-purple-50 border-2 border-purple-200 rounded-2xl py-2.5 px-2 flex items-center justify-center gap-2">
+                                    <span class="text-3xl">${entry.emoji}</span>
+                                    <span class="text-lg font-bold text-purple-400">=</span>
+                                    <span class="text-2xl font-bold text-purple-700">${entry.value}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Soal Penjumlahan Emoji -->
+                    <div class="w-full bg-white/90 rounded-3xl p-4 border-4 border-amber-300 shadow-lg mb-5">
+                        <div class="text-xs font-bold text-slate-500 text-center mb-2">Berapa Jumlah Semuanya?</div>
+                        <div class="flex items-center justify-center gap-2 flex-wrap">
+                            ${activeEmojiMath.terms.map((t, idx) => `
+                                <div class="w-13 h-13 sm:w-14 sm:h-14 bg-amber-50 border-2 border-amber-200 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl shadow-xs">
+                                    ${t.emoji}
+                                </div>
+                                ${idx < activeEmojiMath.terms.length - 1 ? '<span class="text-2xl font-bold text-amber-500">+</span>' : ''}
+                            `).join('')}
+                            <span class="text-2xl font-bold text-slate-400">=</span>
+                            <div id="emoji-math-answer-box"
+                                class="w-13 h-13 sm:w-14 sm:h-14 bg-amber-100 border-4 border-dashed border-amber-400 rounded-2xl flex items-center justify-center text-3xl font-bold text-amber-500 animate-pulse">
+                                ?
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pilihan Angka Jawaban -->
+                    <div class="grid grid-cols-3 gap-3 w-full">
+                        ${activeEmojiMath.options.map(num => `
+                            <button onclick="checkEmojiMathAnswer(this, ${num})"
+                                class="btn-game btn-purple py-4 rounded-3xl text-white text-4xl font-bold border-4 border-white shadow-md">
+                                ${num}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function checkEmojiMathAnswer(btnEl, selectedNum) {
+            if (gameState.isLocked || !activeEmojiMath) return;
+
+            if (selectedNum === activeEmojiMath.correctAnswer) {
+                playSFX('correct');
+                const ansBox = document.getElementById('emoji-math-answer-box');
+                if (ansBox) {
+                    ansBox.textContent = selectedNum;
+                    ansBox.classList.remove('border-dashed', 'border-amber-400', 'text-amber-500', 'animate-pulse');
+                    ansBox.classList.add('border-emerald-400', 'bg-emerald-50', 'text-emerald-600', 'animate-pop');
+                }
+                const equationStr = activeEmojiMath.terms.map(t => `${t.emoji}(${t.value})`).join(' + ');
+                setTimeout(() => triggerWin(`Benar! ${equationStr} = ${selectedNum}`), 400);
+            } else {
+                btnEl.classList.add('animate-shake');
+                const equationBreakdown = activeEmojiMath.terms
+                    .map(t => `<span class="bg-white px-2 py-1 rounded-xl border border-emerald-200 text-lg">${t.emoji} (${t.value})</span>`)
+                    .join('<span class="text-emerald-600 font-bold">+</span>');
+
+                setTimeout(() => {
+                    triggerWrong(
+                        `Kamu memilih ${selectedNum}. Mari kita hitung bersama sesuai kamus angka:`,
+                        `${equationBreakdown} <span class="text-emerald-600 font-bold">=</span> <span class="bg-emerald-500 text-white px-3 py-1 rounded-xl text-2xl">${activeEmojiMath.correctAnswer}</span>`
+                    );
+                }, 350);
+            }
+        }
+
+        /* =========================================================================
+           11. GAME 6 & 7: TEBAK KOORDINAT ATAU EMOJI PADA GRID A1, B2, C3, D4
+           ========================================================================= */
+        const COORD_EMOJIS = ['🐶', '🐱', '🐰', '🐼', '🦁', '🐸', '🐵', '🦊', '🐯', '🐮', '🐷', '🐨', '🍎', '🍌', '🍓', '🍉', '🚗', '🚀', '⭐', '🎈'];
+        let activeCoordChallenge = null;
+
+        function generateCoordinateChallenge(mode = 'coordinate') {
+            const diff = getAutoDifficulty(mode);
+            // Tahap 1: 2x2 (A-B, 1-2), Tahap 2: 3x3 (A-C, 1-3), Tahap 3: 4x4 (A-D, 1-4)
+            const gridSize = diff === 1 ? 2 : (diff === 2 ? 3 : 4);
+            const colLabels = ['A', 'B', 'C', 'D'].slice(0, gridSize);
+            const rowLabels = ['1', '2', '3', '4'].slice(0, gridSize);
+
+            const totalCells = gridSize * gridSize;
+            const pickedEmojis = [...COORD_EMOJIS].sort(() => Math.random() - 0.5).slice(0, totalCells);
+
+            const cells = [];
+            let idx = 0;
+            for (let r = 0; r < gridSize; r++) {
+                for (let c = 0; c < gridSize; c++) {
+                    const code = `${colLabels[c]}${rowLabels[r]}`;
+                    cells.push({
+                        r,
+                        c,
+                        code,
+                        emoji: pickedEmojis[idx++]
+                    });
+                }
+            }
+
+            const targetCell = cells[Math.floor(Math.random() * cells.length)];
+            const optionCount = diff === 1 ? 3 : 4;
+
+            const asksEmoji = mode === 'emojiCoordinate';
+            const optionSet = new Set([asksEmoji ? targetCell.emoji : targetCell.code]);
+            if (!asksEmoji) {
+                // Sertakan pengecoh kolom/baris terbalik pada tahap 2 & 3.
+                const swappedCode = `${colLabels[targetCell.r] || ''}${rowLabels[targetCell.c] || ''}`;
+                if (swappedCode && swappedCode !== targetCell.code && cells.some(x => x.code === swappedCode)) {
+                    optionSet.add(swappedCode);
+                }
+            }
+
+            const shuffledCells = [...cells].sort(() => Math.random() - 0.5);
+            for (const item of shuffledCells) {
+                if (optionSet.size >= optionCount) break;
+                optionSet.add(asksEmoji ? item.emoji : item.code);
+            }
+
+            const options = Array.from(optionSet).sort(() => Math.random() - 0.5);
+
+            return {
+                gridSize,
+                colLabels,
+                rowLabels,
+                cells,
+                targetCell,
+                options
+            };
+        }
+
+        function renderCoordinateGame(mode = 'coordinate') {
+            const asksEmoji = mode === 'emojiCoordinate';
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress[mode] || 0;
+            const diff = getAutoDifficulty(mode);
+            const badge = getDifficultyBadge(diff);
+
+            activeCoordChallenge = generateCoordinateChallenge(mode);
+            const target = activeCoordChallenge.targetCell;
+
+            const n = activeCoordChallenge.gridSize;
+            const emojiSize = n === 2 ? 'text-4xl' : (n === 3 ? 'text-3xl' : 'text-2xl');
+            const optCols = activeCoordChallenge.options.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4';
+
+            // Bangun grid kamus dengan header kolom (A, B, ...) dan baris (1, 2, ...)
+            let gridHtml = `<div class="grid gap-1.5 w-full max-w-[300px] mx-auto" style="grid-template-columns: 32px repeat(${n}, minmax(0, 1fr));">`;
+            gridHtml += `<div></div>`;
+            activeCoordChallenge.colLabels.forEach(col => {
+                gridHtml += `<div class="h-8 bg-sky-500 text-white font-bold rounded-xl flex items-center justify-center text-base shadow-xs">${col}</div>`;
+            });
+
+            for (let r = 0; r < n; r++) {
+                gridHtml += `<div class="bg-amber-500 text-white font-bold rounded-xl flex items-center justify-center text-base shadow-xs">${activeCoordChallenge.rowLabels[r]}</div>`;
+                for (let c = 0; c < n; c++) {
+                    const cell = activeCoordChallenge.cells.find(item => item.r === r && item.c === c);
+                    gridHtml += `
+                        <div id="coord-cell-${cell.code}"
+                            class="aspect-square bg-white rounded-2xl border-2 border-slate-200 flex items-center justify-center ${emojiSize} shadow-sm transition-all">
+                            ${cell.emoji}
+                        </div>
+                    `;
+                }
+            }
+            gridHtml += `</div>`;
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label} (${n}×${n})</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+
+                    <div class="w-full bg-white/95 rounded-3xl px-4 py-2.5 border-4 border-sky-300 shadow-sm mb-3 flex items-center justify-center gap-3">
+                        <span class="text-sm sm:text-base font-bold text-slate-700">${asksEmoji ? 'Emoji apa di' : 'Dimana posisi'}</span>
+                        <div class="w-12 h-12 bg-amber-50 border-3 border-amber-300 rounded-2xl flex items-center justify-center text-3xl animate-bounce-gentle">
+                            ${asksEmoji ? target.code : target.emoji}
+                        </div>
+                        <span class="text-sm sm:text-base font-bold text-slate-700">?</span>
+                    </div>
+
+                    <!-- Kamus Grid Koordinat -->
+                    <div class="w-full bg-sky-100/90 rounded-3xl p-3 border-4 border-sky-300 shadow-md mb-4">
+                        ${gridHtml}
+                    </div>
+
+                    <!-- Pilihan Jawaban -->
+                    <div class="grid ${optCols} gap-2.5 w-full">
+                        ${activeCoordChallenge.options.map(option => `
+                            <button onclick="${asksEmoji ? 'checkCoordinateEmojiAnswer' : 'checkCoordinateAnswer'}(this, '${option}')"
+                                class="btn-game btn-blue py-3.5 rounded-2xl text-white text-2xl sm:text-3xl font-bold border-3 border-white shadow-md tracking-wider">
+                                ${option}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function checkCoordinateAnswer(btnEl, selectedCode) {
+            if (gameState.isLocked || !activeCoordChallenge) return;
+            const target = activeCoordChallenge.targetCell;
+
+            if (selectedCode === target.code) {
+                playSFX('correct');
+                const cellEl = document.getElementById(`coord-cell-${target.code}`);
+                if (cellEl) {
+                    cellEl.classList.remove('bg-white', 'border-slate-200');
+                    cellEl.classList.add('bg-emerald-100', 'border-emerald-500', 'scale-105', 'ring-4', 'ring-emerald-300');
+                }
+                setTimeout(() => triggerWin(`Tepat sekali! ${target.emoji} ada di kotak ${target.code}`), 450);
+            } else {
+                btnEl.classList.add('animate-shake');
+                const colLetter = target.code[0];
+                const rowNumber = target.code[1];
+                setTimeout(() => {
+                    triggerWrong(
+                        `Kamu memilih ${selectedCode}. Lihat kolom ${colLetter} dan baris ${rowNumber}:`,
+                        `<span class="text-4xl">${target.emoji}</span> <span class="text-emerald-600 font-bold">➡️</span> <span class="bg-sky-500 text-white px-3.5 py-1 rounded-xl text-2xl font-bold">${target.code}</span>`
+                    );
+                }, 350);
+            }
+        }
+
+        function checkCoordinateEmojiAnswer(btnEl, selectedEmoji) {
+            if (gameState.isLocked || !activeCoordChallenge) return;
+            const target = activeCoordChallenge.targetCell;
+
+            if (selectedEmoji === target.emoji) {
+                playSFX('correct');
+                const cellEl = document.getElementById(`coord-cell-${target.code}`);
+                if (cellEl) {
+                    cellEl.classList.remove('bg-white', 'border-slate-200');
+                    cellEl.classList.add('bg-emerald-100', 'border-emerald-500', 'scale-105', 'ring-4', 'ring-emerald-300');
+                }
+                setTimeout(() => triggerWin(`Benar! Emoji di koordinat ${target.code} adalah ${target.emoji}`), 450);
+            } else {
+                btnEl.classList.add('animate-shake');
+                setTimeout(() => {
+                    triggerWrong(
+                        `Kamu memilih ${selectedEmoji}. Lihat emoji yang ada di koordinat ${target.code}:`,
+                        `<span class="bg-sky-500 text-white px-3.5 py-1 rounded-xl text-2xl font-bold">${target.code}</span> <span class="text-emerald-600 font-bold">➡️</span> <span class="text-4xl">${target.emoji}</span>`
+                    );
+                }, 350);
+            }
+        }
+
+        /* =========================================================================
+           12. INISIALISASI SAAT HALAMAN DIMUAT
+           ========================================================================= */
+        window.onload = function () {
+            updateStarDisplay();
+            renderHome();
+        };
+    </script>
+</body>
+</html>
