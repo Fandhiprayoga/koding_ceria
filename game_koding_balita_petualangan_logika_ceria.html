@@ -154,6 +154,42 @@
                 <!-- Diisi dinamis via JS -->
             </div>
 
+            <form id="math-settings-form" onsubmit="saveMathSettings(event)" class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4 mb-5 text-left">
+                <h3 class="font-bold text-sky-800 mb-2">🔢 Pengaturan Matematika</h3>
+                <fieldset>
+                    <legend class="text-sm font-bold text-slate-700 mb-2">Operasi yang muncul secara acak</legend>
+                    <div class="grid grid-cols-2 gap-2 text-sm text-slate-700">
+                        <label class="flex items-center gap-2"><input type="checkbox" name="math-operation" value="add"> Tambah (+)</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" name="math-operation" value="subtract"> Kurang (−)</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" name="math-operation" value="multiply"> Kali (×)</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" name="math-operation" value="divide"> Bagi (÷)</label>
+                    </div>
+                </fieldset>
+                <label for="math-max-result" class="block text-sm font-bold text-slate-700 mt-3">Maksimal hasil (2–100)</label>
+                <input id="math-max-result" type="number" min="2" max="100" step="1" required
+                    class="w-full mt-1 p-2 rounded-xl border-2 border-sky-200 text-slate-800">
+                <p class="text-xs text-slate-500 mt-1">Tahap mudah dan sedang memakai batas yang lebih kecil; soal pembagian selalu bersisa nol.</p>
+                <fieldset class="mt-3">
+                    <legend class="text-sm font-bold text-slate-700">Waktu pengerjaan per soal (1–600 detik)</legend>
+                    <div class="grid grid-cols-3 gap-2 mt-1">
+                        <label class="text-xs font-bold text-slate-700">Mudah
+                            <input id="math-time-1" type="number" min="1" max="600" step="1" required
+                                class="w-full mt-1 p-2 rounded-xl border-2 border-sky-200 text-slate-800">
+                        </label>
+                        <label class="text-xs font-bold text-slate-700">Sedang
+                            <input id="math-time-2" type="number" min="1" max="600" step="1" required
+                                class="w-full mt-1 p-2 rounded-xl border-2 border-sky-200 text-slate-800">
+                        </label>
+                        <label class="text-xs font-bold text-slate-700">Pintar
+                            <input id="math-time-3" type="number" min="1" max="600" step="1" required
+                                class="w-full mt-1 p-2 rounded-xl border-2 border-sky-200 text-slate-800">
+                        </label>
+                    </div>
+                </fieldset>
+                <p id="math-settings-message" role="status" aria-live="polite" class="text-sm font-bold mt-2"></p>
+                <button type="submit" class="w-full mt-2 py-2 rounded-xl bg-sky-600 text-white font-bold">Simpan Pengaturan</button>
+            </form>
+
             <!-- Konfirmasi Reset Progres (Tanpa browser confirm()) -->
             <div id="reset-section" class="border-t-2 border-slate-100 pt-4">
                 <button id="btn-ask-reset" onclick="showResetConfirm()"
@@ -225,8 +261,38 @@
             emojiCount: 0,
             coordinate: 0,
             emojiCoordinate: 0,
-            letterCipher: 0
+            letterCipher: 0,
+            math: 0
         };
+
+        const defaultMathSettings = { operations: ['add'], maxResult: 20, seconds: [60, 45, 35] };
+        const mathOperations = {
+            add: '+',
+            subtract: '−',
+            multiply: '×',
+            divide: '÷'
+        };
+        let mathSettings = { ...defaultMathSettings };
+        try {
+            const saved = localStorage.getItem('balita_koding_math_settings');
+            if (saved !== null) {
+                const parsed = JSON.parse(saved);
+                if (!parsed || !Array.isArray(parsed.operations) || parsed.operations.length === 0 ||
+                    !parsed.operations.every(op => Object.prototype.hasOwnProperty.call(mathOperations, op)) ||
+                    new Set(parsed.operations).size !== parsed.operations.length ||
+                    !Number.isInteger(parsed.maxResult) || parsed.maxResult < 2 || parsed.maxResult > 100) {
+                    throw new Error('Pengaturan matematika tidak valid');
+                }
+                const seconds = parsed.seconds === undefined ? defaultMathSettings.seconds : parsed.seconds;
+                if (!Array.isArray(seconds) || seconds.length !== 3 ||
+                    !seconds.every(value => Number.isInteger(value) && value >= 1 && value <= 600)) {
+                    throw new Error('Waktu matematika tidak valid');
+                }
+                mathSettings = { ...parsed, seconds };
+            }
+        } catch (e) {
+            console.warn('Pengaturan matematika tidak dapat dibaca; menggunakan pengaturan awal.', e);
+        }
 
         let savedProgress = null;
         try {
@@ -254,6 +320,7 @@
             { id: 'direction',   title: 'Arah Mobil',       subtitle: 'Susun blok panah & loop',   icon: '🚗', color: 'btn-green' },
             { id: 'sorting',     title: 'Pilih Kelompok',   subtitle: 'Kumpulkan benda sejenis',   icon: '🧺', color: 'btn-pink' },
             { id: 'conditional', title: 'Hitung Emoji',     subtitle: 'Jumlahkan angka gambar',    icon: '🧮', color: 'btn-purple' },
+            { id: 'math',        title: 'Tebak Matematika', subtitle: 'Pilih jawaban hitungan', icon: '🔢', color: 'btn-green' },
             { id: 'emojiCount',  title: 'Cari dan Hitung',  subtitle: 'Hitung emoji sebelum waktu habis', icon: '⏱️', color: 'btn-orange' },
             { id: 'coordinate',      title: 'Koordinat Emoji', subtitle: 'Tebak posisi kotak A1, B2',             icon: '🧭', color: 'btn-blue' },
             { id: 'emojiCoordinate', title: 'Tebak Emoji',     subtitle: 'Cari emoji pada koordinat yang ditampilkan', icon: '🎯', color: 'btn-purple' }
@@ -502,6 +569,7 @@
             else if (m === 'direction') renderDirectionGame();
             else if (m === 'sorting') renderSortingGame();
             else if (m === 'conditional') renderEmojiMathGame();
+            else if (m === 'math') renderMathGame();
             else if (m === 'emojiCount') renderEmojiCountGame();
             else if (m === 'coordinate') renderCoordinateGame();
             else if (m === 'emojiCoordinate') renderCoordinateGame('emojiCoordinate');
@@ -605,6 +673,14 @@
 
         function openParentalDashboard() {
             cancelResetConfirm();
+            document.querySelectorAll('input[name="math-operation"]').forEach(input => {
+                input.checked = mathSettings.operations.includes(input.value);
+            });
+            document.getElementById('math-max-result').value = mathSettings.maxResult;
+            mathSettings.seconds.forEach((seconds, index) => {
+                document.getElementById(`math-time-${index + 1}`).value = seconds;
+            });
+            document.getElementById('math-settings-message').textContent = '';
             const totalSolved = Object.values(gameState.modeProgress).reduce((acc, v) => acc + v, 0);
             document.getElementById('parent-total-stars').textContent = `⭐ ${gameState.stars}`;
             document.getElementById('parent-total-solved').textContent = `✅ ${totalSolved}`;
@@ -630,6 +706,38 @@
             const modal = document.getElementById('parental-dashboard-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+        }
+
+        function saveMathSettings(event) {
+            event.preventDefault();
+            const operations = Array.from(document.querySelectorAll('input[name="math-operation"]:checked'), input => input.value);
+            const maxResult = Number(document.getElementById('math-max-result').value);
+            const seconds = [1, 2, 3].map(diff => Number(document.getElementById(`math-time-${diff}`).value));
+            const message = document.getElementById('math-settings-message');
+            message.className = 'text-sm font-bold mt-2 text-rose-600';
+            if (operations.length === 0) {
+                message.textContent = 'Pilih setidaknya satu operasi matematika.';
+                return;
+            }
+            if (!Number.isInteger(maxResult) || maxResult < 2 || maxResult > 100) {
+                message.textContent = 'Maksimal hasil harus berupa bilangan bulat antara 2 dan 100.';
+                return;
+            }
+            if (!seconds.every(value => Number.isInteger(value) && value >= 1 && value <= 600)) {
+                message.textContent = 'Waktu setiap tahap harus berupa bilangan bulat antara 1 dan 600 detik.';
+                return;
+            }
+            const settings = { operations, maxResult, seconds };
+            try {
+                localStorage.setItem('balita_koding_math_settings', JSON.stringify(settings));
+            } catch (e) {
+                console.error('Pengaturan matematika tidak dapat disimpan.', e);
+                message.textContent = 'Pengaturan gagal disimpan. Periksa penyimpanan browser.';
+                return;
+            }
+            mathSettings = settings;
+            message.className = 'text-sm font-bold mt-2 text-emerald-700';
+            message.textContent = 'Pengaturan matematika tersimpan.';
         }
 
         function closeParentalDashboard() {
@@ -1680,6 +1788,116 @@
                         `${equationBreakdown} <span class="text-emerald-600 font-bold">=</span> <span class="bg-emerald-500 text-white px-3 py-1 rounded-xl text-2xl">${activeEmojiMath.correctAnswer}</span>`
                     );
                 }, 350);
+            }
+        }
+
+        /* =========================================================================
+           TEBAK MATEMATIKA
+           ========================================================================= */
+        let activeMathChallenge = null;
+
+        function randomInt(min, max) {
+            return min + Math.floor(Math.random() * (max - min + 1));
+        }
+
+        function generateMathChallenge(diff) {
+            const limit = Math.min(mathSettings.maxResult, diff === 1 ? 5 : diff === 2 ? 10 : mathSettings.maxResult);
+            const operation = mathSettings.operations[randomInt(0, mathSettings.operations.length - 1)];
+            let a;
+            let b;
+            let correctAnswer;
+
+            if (operation === 'add') {
+                correctAnswer = randomInt(1, limit);
+                a = randomInt(0, correctAnswer);
+                b = correctAnswer - a;
+            } else if (operation === 'subtract') {
+                a = randomInt(1, limit);
+                b = randomInt(0, a);
+                correctAnswer = a - b;
+            } else {
+                const factorLimit = Math.min(limit, diff === 1 ? 3 : diff === 2 ? 5 : 10);
+                b = randomInt(2, factorLimit);
+                const factor = randomInt(1, Math.min(factorLimit, Math.floor(limit / b)));
+                if (operation === 'multiply') {
+                    a = factor;
+                    correctAnswer = a * b;
+                } else {
+                    a = factor * b;
+                    correctAnswer = factor;
+                }
+            }
+
+            const distractors = Array.from({ length: limit + 1 }, (_, i) => i)
+                .filter(num => num !== correctAnswer)
+                .sort((x, y) => Math.abs(x - correctAnswer) - Math.abs(y - correctAnswer))
+                .slice(0, 2);
+            return { a, b, operation, correctAnswer, options: shuffleItems([correctAnswer, ...distractors]) };
+        }
+
+        function renderMathGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.math || 0;
+            const diff = getAutoDifficulty('math');
+            const badge = getDifficultyBadge(diff);
+            const seconds = mathSettings.seconds[diff - 1];
+            activeMathChallenge = generateMathChallenge(diff);
+            const { a, b, operation, options } = activeMathChallenge;
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div id="math-timer" role="timer" class="bg-white px-4 py-2 rounded-full border-2 border-emerald-300 text-emerald-700 font-bold mb-3">
+                        ⏱️ Sisa waktu: ${seconds} detik
+                    </div>
+                    <div class="w-full bg-white/95 rounded-3xl p-5 border-4 border-emerald-300 shadow-md mb-5 text-center">
+                        <h2 class="text-lg font-bold text-slate-700 mb-3">Berapa hasilnya?</h2>
+                        <div class="text-4xl sm:text-5xl font-bold text-emerald-700" aria-label="${a} ${mathOperations[operation]} ${b} sama dengan berapa">
+                            ${a} ${mathOperations[operation]} ${b} = ?
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3 w-full">
+                        ${options.map(num => `
+                            <button onclick="checkMathAnswer(${num})"
+                                class="btn-game btn-green py-4 rounded-3xl text-white text-3xl font-bold border-4 border-white">
+                                ${num}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            activeMathChallenge.deadline = Date.now() + seconds * 1000;
+            gameState.activeTimer = setInterval(updateMathTimer, 250);
+        }
+
+        function mathEquation() {
+            const { a, b, operation, correctAnswer } = activeMathChallenge;
+            return `${a} ${mathOperations[operation]} ${b} = ${correctAnswer}`;
+        }
+
+        function updateMathTimer() {
+            const remaining = Math.max(0, Math.ceil((activeMathChallenge.deadline - Date.now()) / 1000));
+            document.getElementById('math-timer').textContent = `⏱️ Sisa waktu: ${remaining} detik`;
+            if (remaining === 0) {
+                triggerWrong('Waktu habis! Yuk, hitung bersama dan coba soal baru.', `<span>${mathEquation()}</span>`);
+            }
+        }
+
+        function checkMathAnswer(selectedNum) {
+            if (gameState.isLocked || !activeMathChallenge) return;
+            if (Date.now() >= activeMathChallenge.deadline) {
+                updateMathTimer();
+                return;
+            }
+            const { correctAnswer } = activeMathChallenge;
+            const equation = mathEquation();
+            if (selectedNum === correctAnswer) {
+                triggerWin(`Benar! ${equation}`);
+            } else {
+                triggerWrong(`Kamu memilih ${selectedNum}. Yuk, hitung bersama!`, `<span>${equation}</span>`);
             }
         }
 
