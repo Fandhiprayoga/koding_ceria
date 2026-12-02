@@ -14,10 +14,11 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 - **Cari dan Hitung** - Menghitung emoji tertentu di antara emoji acak sebelum waktu habis. Tahap Mudah menggunakan 5 emoji dan 60 detik, Sedang 8 emoji dan 45 detik, dan Pintar 12 emoji dan 35 detik.
 - **Koordinat Emoji** - Mengenal posisi pada grid berlabel kolom dan baris.
 - **Tebak Emoji** - Menebak emoji yang berada di koordinat tertentu pada grid.
+- **Harta Karun** - Mulai dari kotak start acak, anak mengikuti deret panah lalu memilih kotak tempat harta karun. Grid Mudah 4×4 (2–3 langkah), Sedang 5×5 (3–5 langkah), dan Pintar 6×6 (5–7 langkah). Setiap soal diacak dan deret arah tidak pernah keluar batas grid. Ada hitung mundur yang waktunya per tahap dapat diatur orang tua (1–600 detik; awal 60, 45, 35 detik).
 - Tingkat kesulitan otomatis: Mudah, Sedang, dan Pintar.
 - Sistem bintang dan pencatatan progres soal yang sudah selesai.
 - Efek konfeti dan suara permainan.
-- Bunyi jam berdetik sejak awal pada Tebak Matematika dan Cari dan Hitung, dengan bunyi berbeda pada lima detik terakhir; mengikuti tombol efek suara.
+- Bunyi jam berdetik sejak awal pada Tebak Matematika, Cari dan Hitung, dan Harta Karun, dengan bunyi berbeda pada lima detik terakhir; mengikuti tombol efek suara.
 - Laporan progres untuk orang tua dengan parental gate.
 - Penyimpanan progres dan pengaturan suara menggunakan `localStorage`.
 
@@ -73,5 +74,5 @@ Progres disimpan secara lokal pada browser melalui `localStorage`:
 - `balita_koding_stars` - jumlah bintang.
 - `balita_koding_progress` - jumlah soal selesai untuk setiap kategori.
 - `balita_koding_math_settings` - operasi, batas hasil, dan waktu tiap tahap untuk Tebak Matematika.
-
+- `balita_koding_treasure_settings` - waktu tiap tahap untuk Harta Karun.
 Progres dan bintang dapat dihapus melalui tombol **Reset Semua Progres Belajar** pada dashboard orang tua; pengaturan matematika tetap tersimpan.

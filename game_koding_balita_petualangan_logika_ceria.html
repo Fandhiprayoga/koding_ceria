@@ -190,6 +190,29 @@
                 <button type="submit" class="w-full mt-2 py-2 rounded-xl bg-sky-600 text-white font-bold">Simpan Pengaturan</button>
             </form>
 
+            <form id="treasure-settings-form" onsubmit="saveTreasureSettings(event)" class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 mb-5 text-left">
+                <h3 class="font-bold text-amber-800 mb-2">💎 Pengaturan Harta Karun</h3>
+                <fieldset>
+                    <legend class="text-sm font-bold text-slate-700">Waktu pengerjaan per soal (1–600 detik)</legend>
+                    <div class="grid grid-cols-3 gap-2 mt-1">
+                        <label class="text-xs font-bold text-slate-700">Mudah
+                            <input id="treasure-time-1" type="number" min="1" max="600" step="1" required
+                                class="w-full mt-1 p-2 rounded-xl border-2 border-amber-200 text-slate-800">
+                        </label>
+                        <label class="text-xs font-bold text-slate-700">Sedang
+                            <input id="treasure-time-2" type="number" min="1" max="600" step="1" required
+                                class="w-full mt-1 p-2 rounded-xl border-2 border-amber-200 text-slate-800">
+                        </label>
+                        <label class="text-xs font-bold text-slate-700">Pintar
+                            <input id="treasure-time-3" type="number" min="1" max="600" step="1" required
+                                class="w-full mt-1 p-2 rounded-xl border-2 border-amber-200 text-slate-800">
+                        </label>
+                    </div>
+                </fieldset>
+                <p id="treasure-settings-message" role="status" aria-live="polite" class="text-sm font-bold mt-2"></p>
+                <button type="submit" class="w-full mt-2 py-2 rounded-xl bg-amber-600 text-white font-bold">Simpan Pengaturan</button>
+            </form>
+
             <!-- Konfirmasi Reset Progres (Tanpa browser confirm()) -->
             <div id="reset-section" class="border-t-2 border-slate-100 pt-4">
                 <button id="btn-ask-reset" onclick="showResetConfirm()"
@@ -262,8 +285,25 @@
             coordinate: 0,
             emojiCoordinate: 0,
             letterCipher: 0,
-            math: 0
+            math: 0,
+            treasure: 0
         };
+
+        const defaultTreasureSettings = { seconds: [60, 45, 35] };
+        let treasureSettings = { ...defaultTreasureSettings };
+        try {
+            const saved = localStorage.getItem('balita_koding_treasure_settings');
+            if (saved !== null) {
+                const parsed = JSON.parse(saved);
+                if (!parsed || !Array.isArray(parsed.seconds) || parsed.seconds.length !== 3 ||
+                    !parsed.seconds.every(value => Number.isInteger(value) && value >= 1 && value <= 600)) {
+                    throw new Error('Waktu harta karun tidak valid');
+                }
+                treasureSettings = { seconds: parsed.seconds };
+            }
+        } catch (e) {
+            console.warn('Pengaturan harta karun tidak dapat dibaca; menggunakan pengaturan awal.', e);
+        }
 
         const defaultMathSettings = { operations: ['add'], maxResult: 20, seconds: [60, 45, 35] };
         const mathOperations = {
@@ -323,7 +363,8 @@
             { id: 'math',        title: 'Tebak Matematika', subtitle: 'Pilih jawaban hitungan', icon: '🔢', color: 'btn-green' },
             { id: 'emojiCount',  title: 'Cari dan Hitung',  subtitle: 'Hitung emoji sebelum waktu habis', icon: '⏱️', color: 'btn-orange' },
             { id: 'coordinate',      title: 'Koordinat Emoji', subtitle: 'Tebak posisi kotak A1, B2',             icon: '🧭', color: 'btn-blue' },
-            { id: 'emojiCoordinate', title: 'Tebak Emoji',     subtitle: 'Cari emoji pada koordinat yang ditampilkan', icon: '🎯', color: 'btn-purple' }
+            { id: 'emojiCoordinate', title: 'Tebak Emoji',     subtitle: 'Cari emoji pada koordinat yang ditampilkan', icon: '🎯', color: 'btn-purple' },
+            { id: 'treasure',    title: 'Harta Karun',      subtitle: 'Ikuti panah, temukan harta', icon: '💎', color: 'btn-orange' }
         ];
 
         // Menentukan tahap kesulitan (1: Mudah, 2: Sedang, 3: Pintar) secara otomatis
@@ -584,6 +625,7 @@
             else if (m === 'emojiCount') renderEmojiCountGame();
             else if (m === 'coordinate') renderCoordinateGame();
             else if (m === 'emojiCoordinate') renderCoordinateGame('emojiCoordinate');
+            else if (m === 'treasure') renderTreasureGame();
             else renderHome();
         }
 
@@ -692,6 +734,10 @@
                 document.getElementById(`math-time-${index + 1}`).value = seconds;
             });
             document.getElementById('math-settings-message').textContent = '';
+            treasureSettings.seconds.forEach((seconds, index) => {
+                document.getElementById(`treasure-time-${index + 1}`).value = seconds;
+            });
+            document.getElementById('treasure-settings-message').textContent = '';
             const totalSolved = Object.values(gameState.modeProgress).reduce((acc, v) => acc + v, 0);
             document.getElementById('parent-total-stars').textContent = `⭐ ${gameState.stars}`;
             document.getElementById('parent-total-solved').textContent = `✅ ${totalSolved}`;
@@ -749,6 +795,28 @@
             mathSettings = settings;
             message.className = 'text-sm font-bold mt-2 text-emerald-700';
             message.textContent = 'Pengaturan matematika tersimpan.';
+        }
+
+        function saveTreasureSettings(event) {
+            event.preventDefault();
+            const seconds = [1, 2, 3].map(diff => Number(document.getElementById(`treasure-time-${diff}`).value));
+            const message = document.getElementById('treasure-settings-message');
+            message.className = 'text-sm font-bold mt-2 text-rose-600';
+            if (!seconds.every(value => Number.isInteger(value) && value >= 1 && value <= 600)) {
+                message.textContent = 'Waktu setiap tahap harus berupa bilangan bulat antara 1 dan 600 detik.';
+                return;
+            }
+            const settings = { seconds };
+            try {
+                localStorage.setItem('balita_koding_treasure_settings', JSON.stringify(settings));
+            } catch (e) {
+                console.error('Pengaturan harta karun tidak dapat disimpan.', e);
+                message.textContent = 'Pengaturan gagal disimpan. Periksa penyimpanan browser.';
+                return;
+            }
+            treasureSettings = settings;
+            message.className = 'text-sm font-bold mt-2 text-emerald-700';
+            message.textContent = 'Pengaturan harta karun tersimpan.';
         }
 
         function closeParentalDashboard() {
@@ -2192,6 +2260,170 @@
                         `<span class="bg-sky-500 text-white px-3.5 py-1 rounded-xl text-2xl font-bold">${target.code}</span> <span class="text-emerald-600 font-bold">➡️</span> <span class="text-4xl">${target.emoji}</span>`
                     );
                 }, 350);
+            }
+        }
+
+        /* =========================================================================
+           MENEMUKAN HARTA KARUN: IKUTI DERET ARAH DARI KOTAK START
+           ========================================================================= */
+        const treasureLevels = {
+            1: { size: 4, minSteps: 2, maxSteps: 3 },
+            2: { size: 5, minSteps: 3, maxSteps: 5 },
+            3: { size: 6, minSteps: 5, maxSteps: 7 }
+        };
+        const TREASURE_DIRS = {
+            up: { dr: -1, dc: 0, icon: '⬆️' },
+            down: { dr: 1, dc: 0, icon: '⬇️' },
+            left: { dr: 0, dc: -1, icon: '⬅️' },
+            right: { dr: 0, dc: 1, icon: '➡️' }
+        };
+        const TREASURE_OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+        let activeTreasure = null;
+        let lastTreasureSignature = '';
+
+        function treasureCode(r, c) {
+            return `${String.fromCharCode(65 + c)}${r + 1}`;
+        }
+
+        function generateTreasureChallenge(diff) {
+            const { size, minSteps, maxSteps } = treasureLevels[diff];
+            for (let attempt = 0; attempt < 200; attempt++) {
+                const start = { r: randomInt(0, size - 1), c: randomInt(0, size - 1) };
+                const stepCount = randomInt(minSteps, maxSteps);
+                const moves = [];
+                const path = [{ ...start }];
+                let pos = { ...start };
+                for (let i = 0; i < stepCount; i++) {
+                    // Hanya arah yang tetap di dalam grid; hindari bolak-balik langsung.
+                    const inBounds = Object.keys(TREASURE_DIRS).filter(dir => {
+                        const nr = pos.r + TREASURE_DIRS[dir].dr;
+                        const nc = pos.c + TREASURE_DIRS[dir].dc;
+                        return nr >= 0 && nr < size && nc >= 0 && nc < size;
+                    });
+                    const prev = moves[moves.length - 1];
+                    const preferred = inBounds.filter(dir => dir !== TREASURE_OPPOSITE[prev]);
+                    const choices = preferred.length > 0 ? preferred : inBounds;
+                    const dir = choices[randomInt(0, choices.length - 1)];
+                    moves.push(dir);
+                    pos = { r: pos.r + TREASURE_DIRS[dir].dr, c: pos.c + TREASURE_DIRS[dir].dc };
+                    path.push({ ...pos });
+                }
+                if (pos.r === start.r && pos.c === start.c) continue;
+                const signature = `${size}|${start.r},${start.c}|${moves.join(',')}`;
+                if (signature === lastTreasureSignature) continue;
+                lastTreasureSignature = signature;
+                return { size, start, moves, path, target: pos };
+            }
+            throw new Error('Gagal membuat soal harta karun');
+        }
+
+        function treasureArrowsHtml(moves) {
+            return moves.map(dir => `<span>${TREASURE_DIRS[dir].icon}</span>`).join('');
+        }
+
+        function renderTreasureGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.treasure || 0;
+            const diff = getAutoDifficulty('treasure');
+            const badge = getDifficultyBadge(diff);
+            const seconds = treasureSettings.seconds[diff - 1];
+            activeTreasure = generateTreasureChallenge(diff);
+            const { size, start, moves } = activeTreasure;
+            const cellText = size <= 4 ? 'text-3xl' : (size === 5 ? 'text-2xl' : 'text-xl');
+
+            let gridHtml = `<div class="grid gap-1.5 w-full max-w-[340px] mx-auto" style="grid-template-columns: 28px repeat(${size}, minmax(0, 1fr));">`;
+            gridHtml += `<div></div>`;
+            for (let c = 0; c < size; c++) {
+                gridHtml += `<div class="h-7 bg-sky-500 text-white font-bold rounded-lg flex items-center justify-center text-sm">${String.fromCharCode(65 + c)}</div>`;
+            }
+            for (let r = 0; r < size; r++) {
+                gridHtml += `<div class="bg-amber-500 text-white font-bold rounded-lg flex items-center justify-center text-sm">${r + 1}</div>`;
+                for (let c = 0; c < size; c++) {
+                    const isStart = r === start.r && c === start.c;
+                    gridHtml += isStart
+                        ? `<div id="treasure-cell-${r}-${c}" aria-label="Start di ${treasureCode(r, c)}"
+                               class="aspect-square bg-sky-200 rounded-xl border-4 border-sky-500 flex items-center justify-center ${cellText} shadow-sm">🧒</div>`
+                        : `<button id="treasure-cell-${r}-${c}" onclick="checkTreasureAnswer(${r}, ${c})" aria-label="Kotak ${treasureCode(r, c)}"
+                               class="aspect-square bg-lime-50 hover:bg-amber-100 rounded-xl border-2 border-lime-300 flex items-center justify-center ${cellText} shadow-sm transition-all"></button>`;
+                }
+            }
+            gridHtml += `</div>`;
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label} (${size}×${size})</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div id="treasure-timer" role="timer" class="bg-white px-4 py-2 rounded-full border-2 border-amber-300 text-amber-700 font-bold mb-3">
+                        ⏱️ Sisa waktu: ${seconds} detik
+                    </div>
+                    <div class="w-full bg-white/95 rounded-3xl p-3 border-4 border-amber-300 shadow-md mb-3 text-center">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-700">Mulai dari 🧒, ikuti panah. Di mana harta karun 💎?</h2>
+                        <div class="flex flex-wrap items-center justify-center gap-1 text-2xl sm:text-3xl mt-2" aria-label="Deret arah">
+                            ${treasureArrowsHtml(moves)}
+                        </div>
+                    </div>
+                    <div class="w-full bg-lime-100/90 rounded-3xl p-3 border-4 border-lime-300 shadow-md">
+                        ${gridHtml}
+                    </div>
+                </div>
+            `;
+            activeTreasure.deadline = Date.now() + seconds * 1000;
+            gameState.activeTimer = setInterval(updateTreasureTimer, 250);
+        }
+
+        function treasureAnswerHtml() {
+            const { start, moves, target } = activeTreasure;
+            return `<span class="text-base">🧒 ${treasureCode(start.r, start.c)}</span>
+                <span class="text-xl">${treasureArrowsHtml(moves)}</span>
+                <span class="bg-amber-500 text-white px-3 py-1 rounded-xl text-2xl font-bold">💎 ${treasureCode(target.r, target.c)}</span>`;
+        }
+
+        function revealTreasurePath() {
+            const { path, target } = activeTreasure;
+            path.slice(1, -1).forEach(p => {
+                const el = document.getElementById(`treasure-cell-${p.r}-${p.c}`);
+                if (el) el.classList.add('bg-sky-100', 'border-sky-400');
+            });
+            const targetEl = document.getElementById(`treasure-cell-${target.r}-${target.c}`);
+            if (targetEl) {
+                targetEl.textContent = '💎';
+                targetEl.classList.add('bg-emerald-100', 'border-emerald-500', 'ring-4', 'ring-emerald-300');
+            }
+        }
+
+        function updateTreasureTimer() {
+            const remaining = Math.max(0, Math.ceil((activeTreasure.deadline - Date.now()) / 1000));
+            document.getElementById('treasure-timer').textContent = `⏱️ Sisa waktu: ${remaining} detik`;
+            playCountdownTick(activeTreasure, remaining);
+            if (remaining === 0) {
+                triggerWrong('Waktu habis! Yuk, ikuti panahnya bersama dan coba soal baru.', treasureAnswerHtml());
+            }
+        }
+
+        function checkTreasureAnswer(r, c) {
+            if (gameState.isLocked || !activeTreasure) return;
+            if (Date.now() >= activeTreasure.deadline) {
+                updateTreasureTimer();
+                return;
+            }
+            gameState.isLocked = true;
+            clearActiveTimers();
+            const { target } = activeTreasure;
+            const answerHtml = treasureAnswerHtml();
+            if (r === target.r && c === target.c) {
+                playSFX('correct');
+                revealTreasurePath();
+                setTimeout(() => triggerWin(`Hore! Harta karun ada di ${treasureCode(r, c)}`), 600);
+            } else {
+                const picked = document.getElementById(`treasure-cell-${r}-${c}`);
+                if (picked) {
+                    picked.textContent = '❌';
+                    picked.classList.add('animate-shake', 'bg-rose-100', 'border-rose-400');
+                }
+                revealTreasurePath();
+                setTimeout(() => triggerWrong(`Kamu memilih ${treasureCode(r, c)}. Yuk, ikuti panahnya satu per satu:`, answerHtml), 900);
             }
         }
 
