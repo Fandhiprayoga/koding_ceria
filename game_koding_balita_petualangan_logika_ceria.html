@@ -222,6 +222,7 @@
             direction: 0,
             sorting: 0,
             conditional: 0,
+            emojiCount: 0,
             coordinate: 0,
             emojiCoordinate: 0,
             letterCipher: 0
@@ -253,6 +254,7 @@
             { id: 'direction',   title: 'Arah Mobil',       subtitle: 'Susun blok panah & loop',   icon: '🚗', color: 'btn-green' },
             { id: 'sorting',     title: 'Pilih Kelompok',   subtitle: 'Kumpulkan benda sejenis',   icon: '🧺', color: 'btn-pink' },
             { id: 'conditional', title: 'Hitung Emoji',     subtitle: 'Jumlahkan angka gambar',    icon: '🧮', color: 'btn-purple' },
+            { id: 'emojiCount',  title: 'Cari dan Hitung',  subtitle: 'Hitung emoji sebelum waktu habis', icon: '⏱️', color: 'btn-orange' },
             { id: 'coordinate',      title: 'Koordinat Emoji', subtitle: 'Tebak posisi kotak A1, B2',             icon: '🧭', color: 'btn-blue' },
             { id: 'emojiCoordinate', title: 'Tebak Emoji',     subtitle: 'Cari emoji pada koordinat yang ditampilkan', icon: '🎯', color: 'btn-purple' }
         ];
@@ -500,6 +502,7 @@
             else if (m === 'direction') renderDirectionGame();
             else if (m === 'sorting') renderSortingGame();
             else if (m === 'conditional') renderEmojiMathGame();
+            else if (m === 'emojiCount') renderEmojiCountGame();
             else if (m === 'coordinate') renderCoordinateGame();
             else if (m === 'emojiCoordinate') renderCoordinateGame('emojiCoordinate');
             else renderHome();
@@ -1677,6 +1680,110 @@
                         `${equationBreakdown} <span class="text-emerald-600 font-bold">=</span> <span class="bg-emerald-500 text-white px-3 py-1 rounded-xl text-2xl">${activeEmojiMath.correctAnswer}</span>`
                     );
                 }, 350);
+            }
+        }
+
+        /* =========================================================================
+           CARI DAN HITUNG: HITUNG EMOJI TARGET SEBELUM WAKTU HABIS
+           ========================================================================= */
+        const emojiCountSettings = {
+            1: { total: 5, types: 2, minTarget: 1, maxTarget: 3, seconds: 60 },
+            2: { total: 8, types: 3, minTarget: 2, maxTarget: 5, seconds: 45 },
+            3: { total: 12, types: 4, minTarget: 3, maxTarget: 7, seconds: 35 }
+        };
+        let activeEmojiCount = null;
+
+        function shuffleItems(items) {
+            const shuffled = [...items];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        function generateEmojiCountChallenge(diff) {
+            const settings = emojiCountSettings[diff];
+            const emojis = shuffleItems(EMOJI_BANK).slice(0, settings.types);
+            const correctAnswer = settings.minTarget + Math.floor(Math.random() * (settings.maxTarget - settings.minTarget + 1));
+            const distractors = emojis.slice(1);
+            const items = Array(correctAnswer).fill(emojis[0]);
+            for (let i = 0; i < settings.total - correctAnswer; i++) {
+                items.push(distractors[i % distractors.length]);
+            }
+            const otherOptions = Array.from({ length: settings.total }, (_, i) => i + 1)
+                .filter(num => num !== correctAnswer)
+                .sort((a, b) => Math.abs(a - correctAnswer) - Math.abs(b - correctAnswer))
+                .slice(0, 2);
+
+            return {
+                target: emojis[0],
+                items: shuffleItems(items),
+                correctAnswer,
+                options: shuffleItems([correctAnswer, ...otherOptions]),
+                seconds: settings.seconds
+            };
+        }
+
+        function renderEmojiCountGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.emojiCount || 0;
+            const diff = getAutoDifficulty('emojiCount');
+            const badge = getDifficultyBadge(diff);
+            activeEmojiCount = generateEmojiCountChallenge(diff);
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div id="emoji-count-timer" role="timer" class="bg-white px-4 py-2 rounded-full border-2 border-orange-300 text-orange-700 font-bold mb-3">
+                        ⏱️ Sisa waktu: ${activeEmojiCount.seconds} detik
+                    </div>
+                    <div class="w-full bg-white/95 rounded-3xl p-4 border-4 border-orange-300 shadow-md mb-4 text-center">
+                        <h2 class="text-lg font-bold text-slate-700">Ada berapa ${activeEmojiCount.target}?</h2>
+                        <p class="text-xs text-slate-500 mb-3">Hitung emoji yang sama, lalu pilih angkanya!</p>
+                        <div class="grid grid-cols-4 gap-2" aria-label="Kumpulan emoji">
+                            ${activeEmojiCount.items.map(emoji => `<span class="bg-orange-50 rounded-2xl p-2 text-3xl sm:text-4xl">${emoji}</span>`).join('')}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3 w-full">
+                        ${activeEmojiCount.options.map(num => `
+                            <button onclick="checkEmojiCountAnswer(${num})"
+                                class="btn-game btn-orange py-4 rounded-3xl text-white text-4xl font-bold border-4 border-white">
+                                ${num}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            activeEmojiCount.deadline = Date.now() + activeEmojiCount.seconds * 1000;
+            gameState.activeTimer = setInterval(updateEmojiCountTimer, 250);
+        }
+
+        function finishEmojiCountWrong(reason) {
+            const challenge = activeEmojiCount;
+            triggerWrong(reason, `<span>${challenge.target} × ${challenge.correctAnswer} = ${challenge.correctAnswer}</span>`);
+        }
+
+        function updateEmojiCountTimer() {
+            const remaining = Math.max(0, Math.ceil((activeEmojiCount.deadline - Date.now()) / 1000));
+            document.getElementById('emoji-count-timer').textContent = `⏱️ Sisa waktu: ${remaining} detik`;
+            if (remaining === 0) {
+                finishEmojiCountWrong('Waktu habis! Yuk, hitung bersama dan coba soal baru.');
+            }
+        }
+
+        function checkEmojiCountAnswer(selectedNum) {
+            if (gameState.isLocked || !activeEmojiCount) return;
+            if (Date.now() >= activeEmojiCount.deadline) {
+                updateEmojiCountTimer();
+            } else if (selectedNum === activeEmojiCount.correctAnswer) {
+                triggerWin(`Benar! Ada ${selectedNum} ${activeEmojiCount.target}.`);
+            } else {
+                finishEmojiCountWrong(`Kamu memilih ${selectedNum}. Yuk, hitung emoji yang sama bersama!`);
             }
         }
 

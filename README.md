@@ -10,6 +10,7 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 - **Arah Mobil** - Menyusun blok arah dan loop untuk menggerakkan mobil.
 - **Pilih Kelompok** - Mengelompokkan benda berdasarkan kategori.
 - **Hitung Emoji** - Berlatih penjumlahan menggunakan emoji.
+- **Cari dan Hitung** - Menghitung emoji tertentu di antara emoji acak sebelum waktu habis. Tahap Mudah menggunakan 5 emoji dan 60 detik, Sedang 8 emoji dan 45 detik, dan Pintar 12 emoji dan 35 detik.
 - **Koordinat Emoji** - Mengenal posisi pada grid berlabel kolom dan baris.
 - **Tebak Emoji** - Menebak emoji yang berada di koordinat tertentu pada grid.
 - Tingkat kesulitan otomatis: Mudah, Sedang, dan Pintar.
