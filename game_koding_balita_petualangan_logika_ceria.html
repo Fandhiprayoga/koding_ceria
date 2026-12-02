@@ -2267,10 +2267,11 @@
            MENEMUKAN HARTA KARUN: IKUTI DERET ARAH DARI KOTAK START
            ========================================================================= */
         const treasureLevels = {
-            1: { size: 4, minSteps: 2, maxSteps: 3 },
-            2: { size: 5, minSteps: 3, maxSteps: 5 },
-            3: { size: 6, minSteps: 5, maxSteps: 7 }
+            1: { size: 4, minSteps: 2, maxSteps: 3, obstacles: 3 },
+            2: { size: 5, minSteps: 3, maxSteps: 5, obstacles: 5 },
+            3: { size: 6, minSteps: 5, maxSteps: 7, obstacles: 8 }
         };
+        const TREASURE_OBSTACLES = ['🌳', '🌲', '🪨', '🌴', '🌵'];
         const TREASURE_DIRS = {
             up: { dr: -1, dc: 0, icon: '⬆️' },
             down: { dr: 1, dc: 0, icon: '⬇️' },
@@ -2286,7 +2287,7 @@
         }
 
         function generateTreasureChallenge(diff) {
-            const { size, minSteps, maxSteps } = treasureLevels[diff];
+            const { size, minSteps, maxSteps, obstacles: obstacleCount } = treasureLevels[diff];
             for (let attempt = 0; attempt < 200; attempt++) {
                 const start = { r: randomInt(0, size - 1), c: randomInt(0, size - 1) };
                 const stepCount = randomInt(minSteps, maxSteps);
@@ -2312,7 +2313,17 @@
                 const signature = `${size}|${start.r},${start.c}|${moves.join(',')}`;
                 if (signature === lastTreasureSignature) continue;
                 lastTreasureSignature = signature;
-                return { size, start, moves, path, target: pos };
+                // Rintangan hanya di kotak yang tidak dilewati jalur agar jalur selalu bisa dilalui.
+                const pathKeys = new Set(path.map(p => `${p.r}-${p.c}`));
+                const freeCells = [];
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        if (!pathKeys.has(`${r}-${c}`)) freeCells.push(`${r}-${c}`);
+                    }
+                }
+                const obstacles = new Map(shuffleItems(freeCells).slice(0, obstacleCount)
+                    .map(key => [key, TREASURE_OBSTACLES[randomInt(0, TREASURE_OBSTACLES.length - 1)]]));
+                return { size, start, moves, path, target: pos, obstacles };
             }
             throw new Error('Gagal membuat soal harta karun');
         }
@@ -2340,6 +2351,12 @@
                 gridHtml += `<div class="bg-amber-500 text-white font-bold rounded-lg flex items-center justify-center text-sm">${r + 1}</div>`;
                 for (let c = 0; c < size; c++) {
                     const isStart = r === start.r && c === start.c;
+                    const obstacle = activeTreasure.obstacles.get(`${r}-${c}`);
+                    if (obstacle) {
+                        gridHtml += `<div id="treasure-cell-${r}-${c}" aria-label="Rintangan di ${treasureCode(r, c)}"
+                               class="aspect-square bg-emerald-200 rounded-xl border-2 border-emerald-400 flex items-center justify-center ${cellText} shadow-inner select-none">${obstacle}</div>`;
+                        continue;
+                    }
                     gridHtml += isStart
                         ? `<div id="treasure-cell-${r}-${c}" aria-label="Start di ${treasureCode(r, c)}"
                                class="aspect-square bg-sky-200 rounded-xl border-4 border-sky-500 flex items-center justify-center ${cellText} shadow-sm">🧒</div>`
@@ -2360,6 +2377,7 @@
                     </div>
                     <div class="w-full bg-white/95 rounded-3xl p-3 border-4 border-amber-300 shadow-md mb-3 text-center">
                         <h2 class="text-base sm:text-lg font-bold text-slate-700">Mulai dari 🧒, ikuti panah. Di mana harta karun 💎?</h2>
+                        <p class="text-xs text-slate-500">Pohon dan batu tidak bisa dilewati.</p>
                         <div class="flex flex-wrap items-center justify-center gap-1 text-2xl sm:text-3xl mt-2" aria-label="Deret arah">
                             ${treasureArrowsHtml(moves)}
                         </div>
