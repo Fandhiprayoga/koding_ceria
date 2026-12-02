@@ -190,6 +190,29 @@
                 <button type="submit" class="w-full mt-2 py-2 rounded-xl bg-sky-600 text-white font-bold">Simpan Pengaturan</button>
             </form>
 
+            <form id="emoji-number-settings-form" onsubmit="saveEmojiNumberSettings(event)" class="bg-purple-50 border-2 border-purple-200 rounded-2xl p-4 mb-5 text-left">
+                <h3 class="font-bold text-purple-800 mb-2">🧩 Pengaturan Matematika Emoji</h3>
+                <fieldset>
+                    <legend class="text-sm font-bold text-slate-700">Waktu pengerjaan per soal (1–600 detik)</legend>
+                    <div class="grid grid-cols-3 gap-2 mt-1">
+                        <label class="text-xs font-bold text-slate-700">Mudah
+                            <input id="emoji-number-time-1" type="number" min="1" max="600" step="1" required
+                                class="w-full mt-1 p-2 rounded-xl border-2 border-purple-200 text-slate-800">
+                        </label>
+                        <label class="text-xs font-bold text-slate-700">Sedang
+                            <input id="emoji-number-time-2" type="number" min="1" max="600" step="1" required
+                                class="w-full mt-1 p-2 rounded-xl border-2 border-purple-200 text-slate-800">
+                        </label>
+                        <label class="text-xs font-bold text-slate-700">Pintar
+                            <input id="emoji-number-time-3" type="number" min="1" max="600" step="1" required
+                                class="w-full mt-1 p-2 rounded-xl border-2 border-purple-200 text-slate-800">
+                        </label>
+                    </div>
+                </fieldset>
+                <p id="emoji-number-settings-message" role="status" aria-live="polite" class="text-sm font-bold mt-2"></p>
+                <button type="submit" class="w-full mt-2 py-2 rounded-xl bg-purple-600 text-white font-bold">Simpan Pengaturan</button>
+            </form>
+
             <form id="treasure-settings-form" onsubmit="saveTreasureSettings(event)" class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 mb-5 text-left">
                 <h3 class="font-bold text-amber-800 mb-2">💎 Pengaturan Harta Karun</h3>
                 <fieldset>
@@ -286,8 +309,25 @@
             emojiCoordinate: 0,
             letterCipher: 0,
             math: 0,
+            emojiNumber: 0,
             treasure: 0
         };
+
+        const defaultEmojiNumberSettings = { seconds: [60, 45, 35] };
+        let emojiNumberSettings = { ...defaultEmojiNumberSettings };
+        try {
+            const saved = localStorage.getItem('balita_koding_emoji_number_settings');
+            if (saved !== null) {
+                const parsed = JSON.parse(saved);
+                if (!parsed || !Array.isArray(parsed.seconds) || parsed.seconds.length !== 3 ||
+                    !parsed.seconds.every(value => Number.isInteger(value) && value >= 1 && value <= 600)) {
+                    throw new Error('Waktu matematika emoji tidak valid');
+                }
+                emojiNumberSettings = { seconds: parsed.seconds };
+            }
+        } catch (e) {
+            console.warn('Pengaturan matematika emoji tidak dapat dibaca; menggunakan pengaturan awal.', e);
+        }
 
         const defaultTreasureSettings = { seconds: [60, 45, 35] };
         let treasureSettings = { ...defaultTreasureSettings };
@@ -360,6 +400,7 @@
             { id: 'direction',   title: 'Arah Mobil',       subtitle: 'Susun blok panah & loop',   icon: '🚗', color: 'btn-green' },
             { id: 'sorting',     title: 'Pilih Kelompok',   subtitle: 'Kumpulkan benda sejenis',   icon: '🧺', color: 'btn-pink' },
             { id: 'conditional', title: 'Hitung Emoji',     subtitle: 'Jumlahkan angka gambar',    icon: '🧮', color: 'btn-purple' },
+            { id: 'emojiNumber', title: 'Matematika Emoji', subtitle: 'Hitung dan pilih emoji jawaban', icon: '🧩', color: 'btn-purple' },
             { id: 'math',        title: 'Tebak Matematika', subtitle: 'Pilih jawaban hitungan', icon: '🔢', color: 'btn-green' },
             { id: 'emojiCount',  title: 'Cari dan Hitung',  subtitle: 'Hitung emoji sebelum waktu habis', icon: '⏱️', color: 'btn-orange' },
             { id: 'coordinate',      title: 'Koordinat Emoji', subtitle: 'Tebak posisi kotak A1, B2',             icon: '🧭', color: 'btn-blue' },
@@ -621,6 +662,7 @@
             else if (m === 'direction') renderDirectionGame();
             else if (m === 'sorting') renderSortingGame();
             else if (m === 'conditional') renderEmojiMathGame();
+            else if (m === 'emojiNumber') renderEmojiNumberGame();
             else if (m === 'math') renderMathGame();
             else if (m === 'emojiCount') renderEmojiCountGame();
             else if (m === 'coordinate') renderCoordinateGame();
@@ -734,6 +776,10 @@
                 document.getElementById(`math-time-${index + 1}`).value = seconds;
             });
             document.getElementById('math-settings-message').textContent = '';
+            emojiNumberSettings.seconds.forEach((seconds, index) => {
+                document.getElementById(`emoji-number-time-${index + 1}`).value = seconds;
+            });
+            document.getElementById('emoji-number-settings-message').textContent = '';
             treasureSettings.seconds.forEach((seconds, index) => {
                 document.getElementById(`treasure-time-${index + 1}`).value = seconds;
             });
@@ -795,6 +841,28 @@
             mathSettings = settings;
             message.className = 'text-sm font-bold mt-2 text-emerald-700';
             message.textContent = 'Pengaturan matematika tersimpan.';
+        }
+
+        function saveEmojiNumberSettings(event) {
+            event.preventDefault();
+            const seconds = [1, 2, 3].map(diff => Number(document.getElementById(`emoji-number-time-${diff}`).value));
+            const message = document.getElementById('emoji-number-settings-message');
+            message.className = 'text-sm font-bold mt-2 text-rose-600';
+            if (!seconds.every(value => Number.isInteger(value) && value >= 1 && value <= 600)) {
+                message.textContent = 'Waktu setiap tahap harus berupa bilangan bulat antara 1 dan 600 detik.';
+                return;
+            }
+            const settings = { seconds };
+            try {
+                localStorage.setItem('balita_koding_emoji_number_settings', JSON.stringify(settings));
+            } catch (e) {
+                console.error('Pengaturan matematika emoji tidak dapat disimpan.', e);
+                message.textContent = 'Pengaturan gagal disimpan. Periksa penyimpanan browser.';
+                return;
+            }
+            emojiNumberSettings = settings;
+            message.className = 'text-sm font-bold mt-2 text-emerald-700';
+            message.textContent = 'Pengaturan matematika emoji tersimpan.';
         }
 
         function saveTreasureSettings(event) {
@@ -1867,6 +1935,100 @@
                         `${equationBreakdown} <span class="text-emerald-600 font-bold">=</span> <span class="bg-emerald-500 text-white px-3 py-1 rounded-xl text-2xl">${activeEmojiMath.correctAnswer}</span>`
                     );
                 }, 350);
+            }
+        }
+
+        /* =========================================================================
+           MATEMATIKA EMOJI
+           ========================================================================= */
+        let activeEmojiNumber = null;
+
+        function generateEmojiNumberChallenge(diff) {
+            const limit = diff === 1 ? 5 : diff === 2 ? 7 : 9;
+            const dictionary = shuffleItems(EMOJI_BANK);
+            const operation = randomInt(0, 1) === 0 ? '+' : '−';
+            const a = randomInt(0, limit);
+            const b = operation === '+' ? randomInt(0, limit - a) : randomInt(0, a);
+            const answer = operation === '+' ? a + b : a - b;
+            const distractors = shuffleItems(Array.from({ length: 10 }, (_, value) => value)
+                .filter(value => value !== answer)).slice(0, diff === 3 ? 3 : 2);
+            return { dictionary, operation, a, b, answer, options: shuffleItems([answer, ...distractors]) };
+        }
+
+        function renderEmojiNumberGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.emojiNumber || 0;
+            const diff = getAutoDifficulty('emojiNumber');
+            const badge = getDifficultyBadge(diff);
+            const seconds = emojiNumberSettings.seconds[diff - 1];
+            activeEmojiNumber = generateEmojiNumberChallenge(diff);
+            const { dictionary, operation, a, b, options } = activeEmojiNumber;
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div id="emoji-number-timer" role="timer" class="bg-white px-4 py-2 rounded-full border-2 border-purple-300 text-purple-700 font-bold mb-3">
+                        ⏱️ Sisa waktu: ${seconds} detik
+                    </div>
+                    <div class="w-full bg-white/95 rounded-3xl p-3 border-4 border-purple-300 shadow-md mb-3">
+                        <h2 class="text-sm font-bold text-purple-700 text-center mb-2">🔢 Kamus Emoji 0–9</h2>
+                        <div class="grid grid-cols-5 gap-1.5">
+                            ${dictionary.map((emoji, value) => `
+                                <div class="bg-purple-50 border-2 border-purple-200 rounded-xl py-1 text-center">
+                                    <div class="text-2xl">${emoji}</div>
+                                    <div class="text-sm font-bold text-purple-700">${value}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="w-full bg-white/95 rounded-3xl p-4 border-4 border-amber-300 shadow-md mb-4 text-center">
+                        <h2 class="text-base font-bold text-slate-700 mb-2">Pilih emoji untuk hasilnya!</h2>
+                        <div class="text-3xl sm:text-4xl font-bold text-amber-600">
+                            ${dictionary[a]} ${operation} ${dictionary[b]} = ❓
+                        </div>
+                    </div>
+                    <div class="grid ${options.length === 4 ? 'grid-cols-4' : 'grid-cols-3'} gap-2 w-full">
+                        ${options.map(value => `
+                            <button onclick="checkEmojiNumberAnswer(${value})" aria-label="Pilih ${dictionary[value]}"
+                                class="btn-game btn-purple py-4 rounded-2xl text-white text-3xl font-bold border-4 border-white">
+                                ${dictionary[value]}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            activeEmojiNumber.deadline = Date.now() + seconds * 1000;
+            gameState.activeTimer = setInterval(updateEmojiNumberTimer, 250);
+        }
+
+        function emojiNumberEquation() {
+            const { dictionary, a, b, operation, answer } = activeEmojiNumber;
+            return `${dictionary[a]} (${a}) ${operation} ${dictionary[b]} (${b}) = ${dictionary[answer]} (${answer})`;
+        }
+
+        function updateEmojiNumberTimer() {
+            const remaining = Math.max(0, Math.ceil((activeEmojiNumber.deadline - Date.now()) / 1000));
+            document.getElementById('emoji-number-timer').textContent = `⏱️ Sisa waktu: ${remaining} detik`;
+            playCountdownTick(activeEmojiNumber, remaining);
+            if (remaining === 0) {
+                triggerWrong('Waktu habis! Yuk, hitung bersama dan coba soal baru.', `<span>${emojiNumberEquation()}</span>`);
+            }
+        }
+
+        function checkEmojiNumberAnswer(value) {
+            if (gameState.isLocked || !activeEmojiNumber) return;
+            if (Date.now() >= activeEmojiNumber.deadline) {
+                updateEmojiNumberTimer();
+                return;
+            }
+            const equation = emojiNumberEquation();
+            if (value === activeEmojiNumber.answer) {
+                triggerWin(`Benar! ${equation}`);
+            } else {
+                triggerWrong(`Kamu memilih ${activeEmojiNumber.dictionary[value]}. Yuk, hitung bersama!`, `<span>${equation}</span>`);
             }
         }
 

@@ -10,6 +10,7 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 - **Arah Mobil** - Menyusun blok arah dan loop untuk menggerakkan mobil.
 - **Pilih Kelompok** - Mengelompokkan benda berdasarkan kategori.
 - **Hitung Emoji** - Berlatih penjumlahan menggunakan emoji.
+- **Matematika Emoji** - Gunakan kamus acak yang memasangkan emoji dengan angka 0–9, lalu pilih emoji hasil penjumlahan atau pengurangan. Hasil dan bilangan soal tidak negatif dan maksimal 5 pada tahap Mudah, 7 pada Sedang, dan 9 pada Pintar; pilihan jawaban bertambah dari tiga menjadi empat pada tahap Pintar. Waktu per soal dapat diatur di Mode Orang Tua (1–600 detik; awal 60, 45, 35 detik). Saat waktu habis, jawaban ditampilkan dan anak dapat mencoba soal baru.
 - **Tebak Matematika** - Memilih jawaban untuk soal tambah, kurang, kali, atau bagi. Orang tua memilih operasi yang diacak, batas hasil 2–100, dan waktu per soal untuk masing-masing tahap (1–600 detik) melalui Mode Orang Tua. Pengaturan awal hanya penjumlahan dengan hasil maksimal 20; waktu awal Mudah 60 detik, Sedang 45 detik, dan Pintar 35 detik. Tahap Mudah membatasi hasil hingga 5 dan Sedang hingga 10 (atau batas hasil orang tua jika lebih kecil); tahap Pintar menggunakan batas orang tua. Pengurangan tidak menghasilkan bilangan negatif dan pembagian selalu menghasilkan bilangan bulat tanpa sisa. Saat waktu habis, jawaban ditampilkan dan anak dapat mencoba soal baru.
 - **Cari dan Hitung** - Menghitung emoji tertentu di antara emoji acak sebelum waktu habis. Tahap Mudah menggunakan 5 emoji dan 60 detik, Sedang 8 emoji dan 45 detik, dan Pintar 12 emoji dan 35 detik.
 - **Koordinat Emoji** - Mengenal posisi pada grid berlabel kolom dan baris.
@@ -18,7 +19,7 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 - Tingkat kesulitan otomatis: Mudah, Sedang, dan Pintar.
 - Sistem bintang dan pencatatan progres soal yang sudah selesai.
 - Efek konfeti dan suara permainan.
-- Bunyi jam berdetik sejak awal pada Tebak Matematika, Cari dan Hitung, dan Harta Karun, dengan bunyi berbeda pada lima detik terakhir; mengikuti tombol efek suara.
+- Bunyi jam berdetik sejak awal pada Tebak Matematika, Matematika Emoji, Cari dan Hitung, dan Harta Karun, dengan bunyi berbeda pada lima detik terakhir; mengikuti tombol efek suara.
 - Laporan progres untuk orang tua dengan parental gate.
 - Penyimpanan progres dan pengaturan suara menggunakan `localStorage`.
 
@@ -74,5 +75,6 @@ Progres disimpan secara lokal pada browser melalui `localStorage`:
 - `balita_koding_stars` - jumlah bintang.
 - `balita_koding_progress` - jumlah soal selesai untuk setiap kategori.
 - `balita_koding_math_settings` - operasi, batas hasil, dan waktu tiap tahap untuk Tebak Matematika.
+- `balita_koding_emoji_number_settings` - waktu tiap tahap untuk Matematika Emoji.
 - `balita_koding_treasure_settings` - waktu tiap tahap untuk Harta Karun.
-Progres dan bintang dapat dihapus melalui tombol **Reset Semua Progres Belajar** pada dashboard orang tua; pengaturan matematika tetap tersimpan.
+Progres dan bintang dapat dihapus melalui tombol **Reset Semua Progres Belajar** pada dashboard orang tua; pengaturan waktu dan matematika tetap tersimpan.
