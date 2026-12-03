@@ -4,7 +4,7 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 
 ## Fitur
 
-- **Kereta Pola** - Melanjutkan urutan gambar dan mengenali pola berulang.
+- **Kereta Pola** - Melengkapi urutan gambar dan mengenali pola berulang. Tahap Pintar memiliki variasi pola dan tema emoji acak, gerbong kosong di tengah atau akhir, dan empat pilihan jawaban yang diacak.
 - **Kode Warna Arah** - Memasangkan warna dengan arah panah.
 - **Koding Huruf** - Menerjemahkan urutan warna menjadi huruf menggunakan kamus warna. Jumlah warna dan panjang urutan bertambah pada setiap tahap.
 - **Arah Mobil** - Menyusun blok arah dan loop untuk menggerakkan mobil.
