@@ -263,6 +263,7 @@
             <div class="text-6xl mb-2 animate-bounce-gentle">🏆</div>
             <h2 class="text-3xl font-bold text-amber-500 mb-1">HEBAT!</h2>
             <p id="win-subtitle" class="text-base sm:text-lg text-slate-600 font-medium mb-4">Kamu berhasil menyelesaikannya!</p>
+            <div id="win-coloring-preview" class="hidden mx-auto mb-4" role="img"></div>
             <div class="flex justify-center gap-2 text-4xl mb-6">
                 <span class="animate-pop" style="animation-delay: 0.1s">⭐</span>
             </div>
@@ -307,6 +308,7 @@
             emojiCount: 0,
             coordinate: 0,
             emojiCoordinate: 0,
+            coordinateColoring: 0,
             letterCipher: 0,
             math: 0,
             emojiNumber: 0,
@@ -405,6 +407,7 @@
             { id: 'emojiCount',  title: 'Cari dan Hitung',  subtitle: 'Hitung emoji sebelum waktu habis', icon: '⏱️', color: 'btn-orange' },
             { id: 'coordinate',      title: 'Koordinat Emoji', subtitle: 'Tebak posisi kotak A1, B2',             icon: '🧭', color: 'btn-blue' },
             { id: 'emojiCoordinate', title: 'Tebak Emoji',     subtitle: 'Cari emoji pada koordinat yang ditampilkan', icon: '🎯', color: 'btn-purple' },
+            { id: 'coordinateColoring', title: 'Mewarnai Koordinat', subtitle: 'Cocokkan warna dan angka', icon: '🖍️', color: 'btn-pink' },
             { id: 'treasure',    title: 'Harta Karun',      subtitle: 'Ikuti panah, temukan harta', icon: '💎', color: 'btn-orange' }
         ];
 
@@ -596,6 +599,9 @@
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
             }
+            const preview = document.getElementById('win-coloring-preview');
+            preview.classList.add('hidden');
+            preview.innerHTML = '';
         }
 
         function triggerWrong(reasonText, correctAnswerHtml) {
@@ -667,6 +673,7 @@
             else if (m === 'emojiCount') renderEmojiCountGame();
             else if (m === 'coordinate') renderCoordinateGame();
             else if (m === 'emojiCoordinate') renderCoordinateGame('emojiCoordinate');
+            else if (m === 'coordinateColoring') renderCoordinateColoringGame();
             else if (m === 'treasure') renderTreasureGame();
             else renderHome();
         }
@@ -2419,6 +2426,174 @@
                         `<span class="bg-sky-500 text-white px-3.5 py-1 rounded-xl text-2xl font-bold">${target.code}</span> <span class="text-emerald-600 font-bold">➡️</span> <span class="text-4xl">${target.emoji}</span>`
                     );
                 }, 350);
+            }
+        }
+
+        /* =========================================================================
+           MEWARNAI GAMBAR BERDASARKAN ANGKA
+           ========================================================================= */
+        const coloringColors = {
+            R: { number: 1, name: 'Merah', bg: 'bg-red-500', text: 'text-white' },
+            Y: { number: 2, name: 'Kuning', bg: 'bg-yellow-300', text: 'text-slate-800' },
+            B: { number: 3, name: 'Biru', bg: 'bg-blue-500', text: 'text-white' },
+            G: { number: 4, name: 'Hijau', bg: 'bg-green-700', text: 'text-white' },
+            P: { number: 5, name: 'Ungu', bg: 'bg-purple-700', text: 'text-white' }
+        };
+        const coloringPictures = {
+            1: [
+                { name: 'Bunga', rows: ['.R.', 'RYR', '.R.'] },
+                { name: 'Hati', rows: ['R.R', 'RRR', '.Y.'] }
+            ],
+            2: [
+                { name: 'Bunga', rows: ['.RR.', 'RYYR', 'RYYR', '.RR.'] },
+                { name: 'Wajah', rows: ['YYYY', 'YBBY', 'YYYY', '.YY.'] }
+            ],
+            3: [
+                { name: 'Hati', rows: ['.R..R.', 'RRRRRR', 'RPYYPR', 'RRYYRR', '.RBBR.', '..RR..'] },
+                { name: 'Bunga', rows: ['.R..R.', 'RRYYRR', '.YYYY.', '.BYYB.', '..GG..', '.GGGG.'] },
+                { name: 'Wajah tersenyum', rows: ['.YYYY.', 'YYBBYY', 'YYYYYY', 'RYYYYR', 'YBBBBY', '.YPPY.'] },
+                { name: 'Ikan', rows: ['..BB..', '.BYBB.', 'GRYYYG', 'GYYYGG', '.BYBB.', '..BB..'] },
+                { name: 'Roket', rows: ['..RR..', '.RYYR.', '.RBBR.', '.RBBR.', 'GGRRGG', '..YY..'] },
+                { name: 'Rumah', rows: ['..RR..', '.RRRR.', 'RRRRRR', '.YBBY.', '.YPPY.', '.YPPY.'] },
+                { name: 'Kupu-kupu', rows: ['PR..RP', 'PRBBRP', 'PBRRBP', 'BBRRBB', 'PYRRYP', '.BYYB.'] },
+                { name: 'Lampu', rows: ['..YY..', '.YYYY.', '.YBBY.', '.YBBY.', '..RR..', '..GG..'] },
+                { name: 'Bintang', rows: ['..YY..', '..YY..', 'YYYYYY', '.YBBY.', '.RYYR.', 'G....G'] },
+                { name: 'Apel', rows: ['..GG..', '.G....', '.RRRR.', 'RRRRRR', 'RRYYRR', '.RBBR.'] },
+                { name: 'Payung', rows: ['..BB..', '.BPPB.', 'BPPPPB', 'RBRRBR', '..YY..', '..YY..'] },
+                { name: 'Kucing', rows: ['.P..P.', 'PPPPPP', 'PBPPBP', 'PPYYPP', '.PRRP.', '.PPPP.'] },
+                { name: 'Mobil', rows: ['.BBBB.', '.BYYB.', 'RRRRRR', 'RRRRRR', '.G..G.', '.G..G.'] },
+                { name: 'Pohon', rows: ['..GG..', '.GGGG.', 'GGYYGG', '.GGGG.', '..RR..', '..BB..'] },
+                { name: 'Kapal', rows: ['..R...', '..RY..', '..RYY.', 'BBBBBB', '.PPPP.', '..BB..'] },
+                { name: 'Es krim', rows: ['..YY..', '.YPPY.', '.PPPP.', '..RR..', '..RR..', '..BB..'] }
+            ]
+        };
+        let activeColoringChallenge = null;
+
+        function renderCoordinateColoringGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const mode = 'coordinateColoring';
+            const solved = gameState.modeProgress[mode] || 0;
+            const diff = getAutoDifficulty(mode);
+            const badge = getDifficultyBadge(diff);
+            const pictures = coloringPictures[diff];
+            const picture = pictures[gameState.challengeSalt % pictures.length];
+            const size = picture.rows.length;
+            const targets = [];
+
+            picture.rows.forEach((row, r) => {
+                if (row.length !== size) throw new Error(`Grid ${picture.name} tidak berbentuk persegi`);
+                Array.from(row).forEach((color, c) => {
+                    if (color === '.') return;
+                    if (!Object.prototype.hasOwnProperty.call(coloringColors, color)) {
+                        throw new Error(`Warna gambar ${picture.name} tidak valid: ${color}`);
+                    }
+                    targets.push({ row: r + 1, col: c + 1, color, filled: false });
+                });
+            });
+            if (size === 0 || targets.length === 0) {
+                throw new Error(`Ukuran atau isi gambar ${picture.name} tidak valid`);
+            }
+
+            activeColoringChallenge = { picture, size, targets, filledCount: 0, selectedColor: null };
+            const colors = Object.keys(coloringColors).filter(key => targets.some(target => target.color === key));
+            let gridHtml = `<div class="grid gap-0.5 sm:gap-1.5 mx-auto w-full" style="grid-template-columns: repeat(${size}, minmax(44px, 1fr)); min-width: ${size * 44 + (size - 1) * 2}px; max-width: 360px;">`;
+            for (let row = 1; row <= size; row++) {
+                for (let col = 1; col <= size; col++) {
+                    const target = targets.find(item => item.row === row && item.col === col);
+                    if (!target) {
+                        gridHtml += '<div role="img" aria-label="Angka 0, tidak perlu diwarnai" class="aspect-square min-h-[44px] bg-white rounded-xl border-2 border-slate-300 text-2xl text-slate-700 font-bold flex items-center justify-center">0</div>';
+                        continue;
+                    }
+                    const number = coloringColors[target.color].number;
+                    gridHtml += `<button type="button" data-col="${col}" data-row="${row}" onclick="colorCoordinateCell(this)"
+                        aria-label="Baris ${row}, kolom ${col}, angka ${number}, belum diwarnai"
+                        class="aspect-square min-h-[44px] bg-white rounded-xl border-2 border-slate-300 text-2xl text-slate-700 font-bold focus-visible:outline focus-visible:outline-4 focus-visible:outline-sky-600">${number}</button>`;
+                }
+            }
+            gridHtml += '</div>';
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label} (${size}×${size})</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div class="text-2xl mb-2" role="img" aria-label="Pilih warna, lalu warnai kotak dengan angka yang sama">🎨 ➜ 🔢</div>
+                    <div id="coloring-palette" class="flex flex-wrap justify-center gap-2 mb-2">
+                        ${colors.map(key => {
+                            const color = coloringColors[key];
+                            return `<button type="button" data-color="${key}" onclick="selectColoringColor('${key}')"
+                                aria-label="Warna ${color.name}, angka ${color.number}" aria-pressed="false"
+                                class="${color.bg} ${color.text} min-w-[48px] min-h-[48px] px-3 rounded-xl text-2xl font-bold border-4 border-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-slate-800">
+                                ${color.number}
+                            </button>`;
+                        }).join('')}
+                    </div>
+                    <p id="coloring-feedback" role="status" aria-live="polite" class="min-h-[1.5rem] text-center text-sm font-bold text-slate-700 mb-1">🎨 Pilih warna</p>
+                    <p id="coloring-progress" class="text-sm font-bold text-slate-600 mb-2" aria-label="0 dari ${targets.length} kotak selesai">✅ 0 / ${targets.length}</p>
+                    <div class="w-full bg-sky-100 rounded-3xl p-1 sm:p-3 border-2 sm:border-4 border-sky-300 overflow-x-auto">${gridHtml}</div>
+                </div>
+            `;
+        }
+
+        function selectColoringColor(key) {
+            if (gameState.isLocked || gameState.currentMode !== 'coordinateColoring' || !activeColoringChallenge) return;
+            if (!activeColoringChallenge.targets.some(target => target.color === key)) return;
+            activeColoringChallenge.selectedColor = key;
+            document.querySelectorAll('#coloring-palette button').forEach(button => {
+                const selected = button.dataset.color === key;
+                button.setAttribute('aria-pressed', String(selected));
+                button.classList.toggle('ring-4', selected);
+                button.classList.toggle('ring-slate-800', selected);
+            });
+            document.getElementById('coloring-feedback').textContent = `🎨 ${coloringColors[key].number} ➜ 🔢 ${coloringColors[key].number}`;
+            playSFX('tap');
+        }
+
+        function colorCoordinateCell(button) {
+            const challenge = activeColoringChallenge;
+            if (gameState.isLocked || gameState.currentMode !== 'coordinateColoring' || !challenge) return;
+            const target = challenge.targets.find(item =>
+                item.col === Number(button.dataset.col) && item.row === Number(button.dataset.row)
+            );
+            if (!target || target.filled) return;
+            const feedback = document.getElementById('coloring-feedback');
+            if (!challenge.selectedColor) {
+                feedback.textContent = '🎨 Pilih warna';
+                return;
+            }
+            if (challenge.selectedColor !== target.color) {
+                feedback.textContent = `🔢 Cari warna ${coloringColors[target.color].number}`;
+                playSFX('wrong');
+                return;
+            }
+
+            const color = coloringColors[target.color];
+            button.classList.remove('bg-white', 'border-slate-300', 'text-slate-700');
+            button.classList.add(color.bg, color.text, 'border-white');
+            button.setAttribute('aria-label', `Baris ${target.row}, kolom ${target.col}, angka ${color.number}, warna ${color.name}`);
+            button.disabled = true;
+            target.filled = true;
+            challenge.filledCount++;
+            const progress = document.getElementById('coloring-progress');
+            progress.textContent = `✅ ${challenge.filledCount} / ${challenge.targets.length}`;
+            progress.setAttribute('aria-label', `${challenge.filledCount} dari ${challenge.targets.length} kotak selesai`);
+            if (challenge.filledCount === challenge.targets.length) {
+                triggerWin(`Gambar ${challenge.picture.name} selesai!`);
+                const preview = document.getElementById('win-coloring-preview');
+                preview.classList.add('grid');
+                preview.style.gridTemplateColumns = `repeat(${challenge.size}, 1fr)`;
+                preview.style.width = `${challenge.size * 26}px`;
+                preview.style.gap = '2px';
+                preview.setAttribute('aria-label', `Gambar ${challenge.picture.name} yang selesai diwarnai`);
+                preview.innerHTML = challenge.picture.rows.map(row => Array.from(row).map(key => {
+                    const cellColor = coloringColors[key];
+                    return `<span aria-hidden="true" class="aspect-square rounded ${cellColor ? cellColor.bg : 'bg-slate-100'}"></span>`;
+                }).join('')).join('');
+                preview.classList.remove('hidden');
+            } else {
+                playSFX('correct');
+                feedback.textContent = '🌟 Bagus!';
             }
         }
 

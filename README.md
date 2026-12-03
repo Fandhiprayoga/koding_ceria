@@ -15,6 +15,7 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 - **Cari dan Hitung** - Menghitung emoji tertentu di antara emoji acak sebelum waktu habis. Tahap Mudah menggunakan 5 emoji dan 60 detik, Sedang 8 emoji dan 45 detik, dan Pintar 12 emoji dan 35 detik.
 - **Koordinat Emoji** - Mengenal posisi pada grid berlabel kolom dan baris.
 - **Tebak Emoji** - Menebak emoji yang berada di koordinat tertentu pada grid.
+- **Mewarnai Koordinat** - Pilih warna dari kamus angka, lalu warnai kotak dengan angka yang sama dalam urutan bebas. Kotak bernomor 0 tidak perlu diwarnai. Gambar terbentuk tanpa batas waktu; kesalahan memberi petunjuk tanpa menghapus kotak yang sudah benar. Grid bertambah dari 3×3, 4×4, hingga 6×6 sesuai tahap. Tahap Pintar memiliki 16 pola dan lima warna yang berbeda antar gambar, termasuk hijau dan ungu.
 - **Harta Karun** - Mulai dari kotak start acak, anak mengikuti deret panah lalu memilih kotak tempat harta karun. Grid Mudah 4×4 (2–3 langkah), Sedang 5×5 (3–5 langkah), dan Pintar 6×6 (5–7 langkah). Setiap soal diacak dan deret arah tidak pernah keluar batas grid. Rintangan pohon dan batu (🌳🌲🌴🌵🪨) diletakkan acak di luar jalur (3, 5, dan 8 rintangan per tahap) sehingga jalur selalu bisa dilalui. Ada hitung mundur yang waktunya per tahap dapat diatur orang tua (1–600 detik; awal 60, 45, 35 detik).
 - Tingkat kesulitan otomatis: Mudah, Sedang, dan Pintar.
 - Sistem bintang dan pencatatan progres soal yang sudah selesai.
