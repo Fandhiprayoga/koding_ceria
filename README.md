@@ -6,6 +6,7 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 
 - **Kereta Pola** - Melengkapi urutan gambar dan mengenali pola berulang. Tahap Pintar memiliki variasi pola dan tema emoji acak, gerbong kosong di tengah atau akhir, dan empat pilihan jawaban yang diacak.
 - **Kode Warna Arah** - Memasangkan warna dengan arah panah.
+- **Dekomposisi Bentuk & Warna** - Menyusun kartu kode dari lapisan paling belakang ke depan untuk membentuk gambar target. Tiap tahap memiliki beberapa variasi bentuk dan susunan tumpukan. Tahap Mudah memakai 2 lapisan, Sedang 3, dan Pintar 4; pratinjau berubah mengikuti urutan pilihan.
 - **Koding Huruf** - Menerjemahkan urutan warna menjadi huruf menggunakan kamus warna. Jumlah warna dan panjang urutan bertambah pada setiap tahap.
 - **Arah Mobil** - Menyusun blok arah dan loop untuk menggerakkan mobil. Jika jawaban salah, anak mendapat umpan balik tanpa modal kesalahan dan dapat memperbaiki perintah pada soal yang sama.
 - **Pilih Kelompok** - Mengelompokkan benda berdasarkan kategori.

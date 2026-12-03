@@ -321,6 +321,7 @@
             coordinateColoring: 0,
             conditionalColoring: 0,
             letterCipher: 0,
+            shapeLayering: 0,
             math: 0,
             emojiNumber: 0,
             treasure: 0
@@ -409,6 +410,7 @@
         const modeCatalog = [
             { id: 'pattern',     title: 'Kereta Pola',      subtitle: 'Lanjutkan urutan gambar',   icon: '🚂', color: 'btn-orange' },
             { id: 'sequence',    title: 'Kode Warna Arah',  subtitle: 'Cocokkan warna & panah',    icon: '🎨', color: 'btn-blue' },
+            { id: 'shapeLayering', title: 'Dekomposisi Bentuk & Warna', subtitle: 'Susun lapisan gambar', icon: '🔺', color: 'btn-purple' },
             { id: 'letterCipher', title: 'Koding Huruf',    subtitle: 'Terjemahkan warna menjadi huruf', icon: '🔤', color: 'btn-purple' },
             { id: 'direction',   title: 'Arah Mobil',       subtitle: 'Susun blok panah & loop',   icon: '🚗', color: 'btn-green' },
             { id: 'sorting',     title: 'Pilih Kelompok',   subtitle: 'Kumpulkan benda sejenis',   icon: '🧺', color: 'btn-pink' },
@@ -676,6 +678,7 @@
             const m = gameState.currentMode;
             if (m === 'pattern') renderPatternGame();
             else if (m === 'sequence') renderColorCipherGame();
+            else if (m === 'shapeLayering') renderShapeLayeringGame();
             else if (m === 'letterCipher') renderLetterCipherGame();
             else if (m === 'direction') renderDirectionGame();
             else if (m === 'sorting') renderSortingGame();
@@ -2891,6 +2894,202 @@
             preview.setAttribute('aria-label', `Hasil mewarnai ${pictureName}`);
             preview.innerHTML = '';
             preview.appendChild(resultSvg);
+        }
+
+        /* =========================================================================
+           DEKOMPOSISI BENTUK & WARNA: SUSUN LAPISAN DARI BELAKANG KE DEPAN
+           ========================================================================= */
+        const shapeLayerTemplates = {
+            1: [
+                [
+                    { id: 'circle', label: 'Lingkaran biru besar', svg: '<circle cx="100" cy="82" r="68" fill="#3b82f6"/>' },
+                    { id: 'triangle', label: 'Segitiga kuning kecil', svg: '<path d="M100 38 L145 119 H55 Z" fill="#facc15"/>' }
+                ],
+                [
+                    { id: 'square', label: 'Kotak merah besar', svg: '<rect x="34" y="16" width="132" height="132" rx="12" fill="#ef4444"/>' },
+                    { id: 'circle', label: 'Lingkaran biru kecil', svg: '<circle cx="100" cy="82" r="45" fill="#3b82f6"/>' }
+                ],
+                [
+                    { id: 'diamond', label: 'Belah ketupat ungu besar', svg: '<polygon points="100,10 180,82 100,154 20,82" fill="#8b5cf6"/>' },
+                    { id: 'star', label: 'Bintang kuning kecil', svg: '<path d="M100 43 L112 70 L142 72 L119 91 L126 121 L100 105 L74 121 L81 91 L58 72 L88 70 Z" fill="#facc15"/>' }
+                ]
+            ],
+            2: [
+                [
+                    { id: 'circle', label: 'Lingkaran biru besar', svg: '<circle cx="100" cy="82" r="68" fill="#3b82f6"/>' },
+                    { id: 'square', label: 'Kotak merah sedang', svg: '<rect x="57" y="39" width="86" height="86" rx="8" fill="#ef4444"/>' },
+                    { id: 'triangle', label: 'Segitiga kuning kecil', svg: '<path d="M100 45 L137 112 H63 Z" fill="#facc15"/>' }
+                ],
+                [
+                    { id: 'hexagon', label: 'Segi enam hijau besar', svg: '<polygon points="58,17 142,17 184,82 142,147 58,147 16,82" fill="#22c55e"/>' },
+                    { id: 'circle', label: 'Lingkaran jingga sedang', svg: '<circle cx="100" cy="82" r="49" fill="#f97316"/>' },
+                    { id: 'star', label: 'Bintang merah kecil', svg: '<path d="M100 50 L109 70 L131 71 L114 85 L119 107 L100 95 L81 107 L86 85 L69 71 L91 70 Z" fill="#ef4444"/>' }
+                ],
+                [
+                    { id: 'oval', label: 'Oval ungu besar', svg: '<ellipse cx="100" cy="82" rx="82" ry="66" fill="#8b5cf6"/>' },
+                    { id: 'triangle', label: 'Segitiga biru sedang', svg: '<path d="M100 30 L158 132 H42 Z" fill="#0ea5e9"/>' },
+                    { id: 'square', label: 'Kotak kuning kecil', svg: '<rect x="73" y="55" width="54" height="54" rx="6" fill="#facc15"/>' }
+                ]
+            ],
+            3: [
+                [
+                    { id: 'circle', label: 'Lingkaran hijau besar', svg: '<circle cx="100" cy="82" r="68" fill="#22c55e"/>' },
+                    { id: 'square', label: 'Kotak biru besar', svg: '<rect x="48" y="30" width="104" height="104" rx="8" fill="#3b82f6"/>' },
+                    { id: 'triangle', label: 'Segitiga jingga', svg: '<path d="M100 42 L143 116 H57 Z" fill="#f97316"/>' },
+                    { id: 'star', label: 'Bintang kuning kecil', svg: '<path d="M100 47 L110 70 L135 72 L116 88 L122 112 L100 99 L78 112 L84 88 L65 72 L90 70 Z" fill="#facc15"/>' }
+                ],
+                [
+                    { id: 'hexagon', label: 'Segi enam ungu besar', svg: '<polygon points="58,14 142,14 186,82 142,150 58,150 14,82" fill="#8b5cf6"/>' },
+                    { id: 'diamond', label: 'Belah ketupat biru', svg: '<polygon points="100,28 158,82 100,136 42,82" fill="#0ea5e9"/>' },
+                    { id: 'circle', label: 'Lingkaran merah sedang', svg: '<circle cx="100" cy="82" r="39" fill="#ef4444"/>' },
+                    { id: 'star', label: 'Bintang kuning kecil', svg: '<path d="M100 50 L109 70 L131 71 L114 85 L119 107 L100 95 L81 107 L86 85 L69 71 L91 70 Z" fill="#facc15"/>' }
+                ],
+                [
+                    { id: 'square', label: 'Kotak jingga besar', svg: '<rect x="28" y="10" width="144" height="144" rx="16" fill="#f97316"/>' },
+                    { id: 'oval', label: 'Oval biru sedang', svg: '<ellipse cx="100" cy="82" rx="62" ry="48" fill="#3b82f6"/>' },
+                    { id: 'triangle', label: 'Segitiga hijau', svg: '<path d="M100 45 L145 124 H55 Z" fill="#22c55e"/>' },
+                    { id: 'heart', label: 'Hati merah kecil', svg: '<path d="M100 122 C88 111 65 93 65 73 C65 51 92 44 100 65 C108 44 135 51 135 73 C135 93 112 111 100 122 Z" fill="#ef4444"/>' }
+                ]
+            ]
+        };
+        let activeShapeChallenge = null;
+        let shapeLayerOrder = [];
+
+        function renderShapeLayersSvg(layerIds) {
+            const markup = layerIds.map(id => {
+                const layer = activeShapeChallenge.layers.find(item => item.id === id);
+                return layer ? layer.svg : '';
+            }).join('');
+            return `<svg viewBox="0 0 200 160" class="w-full h-28 sm:h-32" aria-hidden="true">${markup}</svg>`;
+        }
+
+        function renderShapeLayeringGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.shapeLayering || 0;
+            const diff = getAutoDifficulty('shapeLayering');
+            const badge = getDifficultyBadge(diff);
+            if (!activeShapeChallenge || activeShapeChallenge.difficulty !== diff ||
+                activeShapeChallenge.salt !== gameState.challengeSalt) {
+                const templates = shapeLayerTemplates[diff];
+                const templateIndex = (solved + gameState.challengeSalt) % templates.length;
+                const layers = templates[templateIndex];
+                activeShapeChallenge = {
+                    layers,
+                    correctOrder: layers.map(layer => layer.id),
+                    cardOrder: shuffleItems(layers.map(layer => layer.id)),
+                    difficulty: diff,
+                    salt: gameState.challengeSalt,
+                    templateIndex
+                };
+                shapeLayerOrder = [];
+            }
+
+            const availableCards = activeShapeChallenge.cardOrder.filter(id => !shapeLayerOrder.includes(id));
+            const chosenCards = shapeLayerOrder.map((id, index) => {
+                const layer = activeShapeChallenge.layers.find(item => item.id === id);
+                return `
+                    <button onclick="removeShapeLayer(${index})" aria-label="Hapus ${layer.label} dari urutan"
+                        class="bg-white border-2 border-emerald-300 rounded-xl px-2 py-1 text-xs font-bold text-slate-700">
+                        ${index + 1}. ${layer.label} ✕
+                    </button>
+                `;
+            }).join('');
+            const preview = shapeLayerOrder.length
+                ? renderShapeLayersSvg(shapeLayerOrder)
+                : '<p class="text-sm text-slate-400 font-medium py-8">Pilih kartu untuk mulai menyusun.</p>';
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div class="bg-white/95 px-4 py-2 rounded-2xl shadow-sm border-2 border-purple-200 mb-3 text-center">
+                        <p class="text-base font-bold text-slate-700">Susun gambar dari belakang ke depan!</p>
+                        <p class="text-xs text-slate-500">Kartu pertama menjadi lapisan paling bawah.</p>
+                    </div>
+
+                    <div class="w-full grid grid-cols-2 gap-3 mb-3">
+                        <section class="bg-white/95 rounded-2xl p-2 border-4 border-sky-300 shadow-sm text-center">
+                            <h2 class="text-xs font-bold text-sky-700">Contoh gambar jadi</h2>
+                            ${renderShapeLayersSvg(activeShapeChallenge.correctOrder)}
+                        </section>
+                        <section class="bg-white/95 rounded-2xl p-2 border-4 border-emerald-300 shadow-sm text-center">
+                            <h2 class="text-xs font-bold text-emerald-700">Urutan gambarmu</h2>
+                            ${preview}
+                        </section>
+                    </div>
+
+                    <div class="w-full flex flex-wrap justify-center gap-1.5 mb-3" aria-label="Urutan kartu dari belakang ke depan">
+                        ${chosenCards || '<span class="text-xs text-slate-500">Belum ada kartu dipilih</span>'}
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 w-full mb-3">
+                        ${availableCards.map(id => {
+                            const layer = activeShapeChallenge.layers.find(item => item.id === id);
+                            const cardLabel = String.fromCharCode(65 + activeShapeChallenge.cardOrder.indexOf(id));
+                            return `
+                                <button onclick="chooseShapeLayer('${id}')" aria-label="Pilih kartu ${cardLabel}: ${layer.label}"
+                                    class="btn-game bg-white border-4 border-purple-200 rounded-2xl p-2 flex flex-col items-center justify-center shadow-md">
+                                    <span class="text-xs font-bold text-purple-700">Kartu ${cardLabel}</span>
+                                    ${renderShapeLayersSvg([id])}
+                                    <span class="text-xs font-bold text-slate-700">${layer.label}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 w-full">
+                        <button onclick="clearShapeLayerOrder()" ${shapeLayerOrder.length === 0 ? 'disabled' : ''}
+                            class="py-3 rounded-2xl bg-slate-200 text-slate-700 font-bold disabled:opacity-50">
+                            Ulangi Urutan
+                        </button>
+                        <button onclick="runShapeLayeringCode()" ${shapeLayerOrder.length !== activeShapeChallenge.correctOrder.length ? 'disabled' : ''}
+                            class="btn-game btn-green py-3 rounded-2xl text-white font-bold border-2 border-white disabled:opacity-50">
+                            Jalankan Kode ▶️
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function chooseShapeLayer(id) {
+            if (gameState.isLocked || !activeShapeChallenge ||
+                shapeLayerOrder.includes(id) ||
+                !activeShapeChallenge.layers.some(layer => layer.id === id)) return;
+            playSFX('tap');
+            shapeLayerOrder.push(id);
+            renderShapeLayeringGame();
+        }
+
+        function removeShapeLayer(index) {
+            if (gameState.isLocked || index < 0 || index >= shapeLayerOrder.length) return;
+            playSFX('tap');
+            shapeLayerOrder.splice(index, 1);
+            renderShapeLayeringGame();
+        }
+
+        function clearShapeLayerOrder() {
+            if (gameState.isLocked) return;
+            playSFX('tap');
+            shapeLayerOrder = [];
+            renderShapeLayeringGame();
+        }
+
+        function runShapeLayeringCode() {
+            if (gameState.isLocked || !activeShapeChallenge ||
+                shapeLayerOrder.length !== activeShapeChallenge.correctOrder.length) return;
+            const isCorrect = shapeLayerOrder.every((id, index) => id === activeShapeChallenge.correctOrder[index]);
+            if (isCorrect) {
+                gameState.isLocked = true;
+                playSFX('correct');
+                setTimeout(() => triggerWin('Hebat! Kamu menyusun lapisan gambar dengan urut.'), 450);
+                return;
+            }
+
+            const answer = activeShapeChallenge.correctOrder.map((id, index) => {
+                const layer = activeShapeChallenge.layers.find(item => item.id === id);
+                return `<span class="text-sm">${index + 1}. ${layer.label}</span>`;
+            }).join('<span class="text-sky-500 mx-1">➡️</span>');
+            triggerWrong('Kartu yang digambar lebih dulu menjadi lapisan di belakang. Yuk, coba susun lagi!', answer);
         }
 
         /* =========================================================================
