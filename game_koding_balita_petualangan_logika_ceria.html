@@ -75,6 +75,16 @@
         .bg-playful {
             background: radial-gradient(circle at 20% 15%, #fff9db 0%, #e0f7fa 45%, #d8f3dc 100%);
         }
+
+        .conditional-color-region {
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: fill 0.2s ease;
+        }
+        .conditional-color-region:focus-visible {
+            outline: 4px solid #0284c7;
+            outline-offset: 3px;
+        }
     </style>
 </head>
 <body class="bg-playful min-h-[100dvh] w-full flex flex-col items-center justify-between text-slate-800 relative">
@@ -309,6 +319,7 @@
             coordinate: 0,
             emojiCoordinate: 0,
             coordinateColoring: 0,
+            conditionalColoring: 0,
             letterCipher: 0,
             math: 0,
             emojiNumber: 0,
@@ -408,6 +419,7 @@
             { id: 'coordinate',      title: 'Koordinat Emoji', subtitle: 'Tebak posisi kotak A1, B2',             icon: '🧭', color: 'btn-blue' },
             { id: 'emojiCoordinate', title: 'Tebak Emoji',     subtitle: 'Cari emoji pada koordinat yang ditampilkan', icon: '🎯', color: 'btn-purple' },
             { id: 'coordinateColoring', title: 'Mewarnai Koordinat', subtitle: 'Cocokkan warna dan angka', icon: '🖍️', color: 'btn-pink' },
+            { id: 'conditionalColoring', title: 'Mewarnai Jika... Maka...', subtitle: 'Ikuti ikon untuk memilih warna', icon: '🌈', color: 'btn-green' },
             { id: 'treasure',    title: 'Harta Karun',      subtitle: 'Ikuti panah, temukan harta', icon: '💎', color: 'btn-orange' }
         ];
 
@@ -674,6 +686,7 @@
             else if (m === 'coordinate') renderCoordinateGame();
             else if (m === 'emojiCoordinate') renderCoordinateGame('emojiCoordinate');
             else if (m === 'coordinateColoring') renderCoordinateColoringGame();
+            else if (m === 'conditionalColoring') renderConditionalColoringGame();
             else if (m === 'treasure') renderTreasureGame();
             else renderHome();
         }
@@ -2595,6 +2608,289 @@
                 playSFX('correct');
                 feedback.textContent = '🌟 Bagus!';
             }
+        }
+
+        /* =========================================================================
+           MEWARNAI BERDASARKAN ATURAN JIKA-MAKA
+           ========================================================================= */
+        const conditionalColorRules = {
+            sun: { icon: '☀️', name: 'Kuning', fill: '#facc15', button: 'bg-yellow-400 text-slate-800' },
+            cloud: { icon: '☁️', name: 'Biru', fill: '#3b82f6', button: 'bg-blue-500 text-white' },
+            flower: { icon: '🌸', name: 'Merah Muda', fill: '#ec4899', button: 'bg-pink-500 text-white' },
+            leaf: { icon: '🍃', name: 'Hijau', fill: '#22c55e', button: 'bg-green-500 text-white' },
+            star: { icon: '⭐', name: 'Ungu', fill: '#a855f7', button: 'bg-purple-500 text-white' },
+            heart: { icon: '❤️', name: 'Merah', fill: '#ef4444', button: 'bg-red-500 text-white' }
+        };
+        const conditionalColorLevels = {
+            1: { pictureCount: 3, regionCount: 3, colorCount: 3 },
+            2: { pictureCount: 7, regionCount: 5, colorCount: 4 },
+            3: { pictureCount: 10, regionCount: 10, colorCount: 6 }
+        };
+        const conditionalZone = (tag, attrs, x, y) => ({ tag, attrs, x, y });
+        const conditionalRect = (x, y, width, height, rx = 0) =>
+            conditionalZone('rect', { x, y, width, height, rx }, x + width / 2, y + height / 2);
+        const conditionalEllipse = (x, y, rx, ry) =>
+            conditionalZone('ellipse', { cx: x, cy: y, rx, ry }, x, y);
+        const conditionalPolygon = (points, x, y) =>
+            conditionalZone('polygon', { points }, x, y);
+        const conditionalPictureVariants = [
+            {
+                name: 'Rumah', icon: '🏠',
+                outline: '<path d="M42 100 160 24l118 76M60 100v150h200V100" />',
+                zones: [
+                    conditionalPolygon('42,100 160,24 278,100', 160, 76),
+                    ...Array.from({ length: 9 }, (_, index) =>
+                        conditionalRect(60 + (index % 3) * 200 / 3, 100 + Math.floor(index / 3) * 50, 200 / 3, 50))
+                ]
+            },
+            {
+                name: 'Mobil', icon: '🚗',
+                outline: '<path d="M55 130h25l25-42h110l35 42h20v48H55zM70 178a22 22 0 1 0 44 0M206 178a22 22 0 1 0 44 0" />',
+                zones: [
+                    conditionalPolygon('82,130 108,94 150,94 150,130', 116, 113),
+                    conditionalPolygon('150,94 198,94 226,130 150,130', 183, 113),
+                    ...Array.from({ length: 6 }, (_, index) =>
+                        conditionalRect(55 + (index % 3) * 220 / 3, 130 + Math.floor(index / 3) * 24, 220 / 3, 24, 3)),
+                    conditionalEllipse(92, 178, 19, 19),
+                    conditionalEllipse(228, 178, 19, 19)
+                ]
+            },
+            {
+                name: 'Pohon', icon: '🌳',
+                outline: '<path d="M160 75v175M75 130c-25-38 10-70 43-59 8-38 69-42 84-8 39-12 69 29 44 62 22 34-12 65-48 54-21 32-76 24-86-8-35 10-60-17-37-41z" />',
+                zones: [
+                    conditionalEllipse(100, 70, 20, 18), conditionalEllipse(160, 70, 20, 18),
+                    conditionalEllipse(220, 70, 20, 18), conditionalEllipse(100, 112, 20, 18),
+                    conditionalEllipse(160, 112, 20, 18), conditionalEllipse(220, 112, 20, 18),
+                    conditionalEllipse(160, 154, 20, 18), conditionalRect(140, 176, 40, 25),
+                    conditionalRect(140, 201, 40, 25), conditionalRect(140, 226, 40, 25)
+                ]
+            },
+            {
+                name: 'Roket', icon: '🚀',
+                outline: '<path d="M160 25c-45 45-48 103-40 157h80c8-54 5-112-40-157zM120 145l-35 48 36-8m79-40 35 48-36-8M140 183l20 57 20-57" />',
+                zones: [
+                    conditionalPolygon('160,25 190,85 130,85', 160, 64),
+                    ...Array.from({ length: 6 }, (_, index) =>
+                        conditionalRect(130 + (index % 2) * 30, 85 + Math.floor(index / 2) * 24, 30, 24, 3)),
+                    conditionalPolygon('120,145 85,193 120,185', 108, 170),
+                    conditionalPolygon('200,145 235,193 200,185', 212, 170),
+                    conditionalPolygon('140,183 160,240 153,198', 151, 210)
+                ]
+            },
+            {
+                name: 'Perahu Layar', icon: '⛵',
+                outline: '<path d="M160 35v150M150 55 87 157h63zM170 72l68 85h-68zM55 185h210l-28 43H83z" />',
+                zones: [
+                    conditionalPolygon('150,55 87,157 150,157', 127, 116),
+                    conditionalPolygon('170,72 238,157 170,157', 199, 116),
+                    conditionalRect(153, 55, 14, 100, 4),
+                    ...Array.from({ length: 4 }, (_, index) =>
+                        conditionalPolygon(`${55 + index * 52.5},185 ${107.5 + index * 52.5},185 ${93 + index * 43},228 ${83 + index * 43},228`,
+                            94 + index * 43, 205)),
+                    conditionalPolygon('80,228 237,228 224,248 94,248', 160, 238),
+                    conditionalPolygon('25,260 80,252 130,260', 78, 257),
+                    conditionalPolygon('190,260 240,252 295,260', 242, 257)
+                ]
+            },
+            {
+                name: 'Ikan', icon: '🐟',
+                outline: '<path d="M83 140c44-65 132-65 177 0-45 65-133 65-177 0zM83 140l-45-38v76zM150 92l-15-30 47 28m-32 102-15 30 47-28M210 120a7 7 0 1 0 14 0 7 7 0 1 0-14 0" />',
+                zones: [
+                    conditionalPolygon('83,140 150,82 150,140', 128, 120),
+                    conditionalPolygon('150,82 240,140 150,140', 186, 120),
+                    conditionalPolygon('240,140 150,198 150,140', 186, 160),
+                    conditionalPolygon('150,198 83,140 150,140', 128, 160),
+                    conditionalPolygon('83,140 38,102 38,140', 61, 127),
+                    conditionalPolygon('38,140 38,178 83,140', 61, 153),
+                    conditionalPolygon('150,82 135,62 182,82', 155, 75),
+                    conditionalPolygon('150,198 135,218 182,198', 155, 205),
+                    conditionalEllipse(276, 92, 12, 12),
+                    conditionalEllipse(282, 188, 10, 10)
+                ]
+            },
+            {
+                name: 'Bunga', icon: '🌼',
+                outline: '<path d="M160 145v105M160 205c-42-42-61 8-16 13m16-13c42-42 61 8 16 13M160 115c-24-20-4-48 0-50 4 2 24 30 0 50zm25 13c31-5 33-38 31-42-5-1-37 7-31 42zm-25 16c-31 5-33 38-31 42 5 1 37-7 31-42zm-25-16c-31-5-33-38-31-42 5-1 37 7 31 42z" />',
+                zones: [
+                    conditionalEllipse(160, 63, 15, 15), conditionalEllipse(199, 82, 15, 15),
+                    conditionalEllipse(199, 132, 15, 15), conditionalEllipse(121, 132, 15, 15),
+                    conditionalEllipse(121, 82, 15, 15), conditionalEllipse(160, 107, 18, 18),
+                    conditionalRect(150, 170, 20, 40, 5), conditionalRect(150, 210, 20, 40, 5),
+                    conditionalEllipse(132, 204, 14, 9), conditionalEllipse(188, 204, 14, 9)
+                ]
+            },
+            {
+                name: 'Kupu-kupu', icon: '🦋',
+                outline: '<path d="M155 105c-45-74-117-61-96 2 12 31 37 38 96 40m10-42c45-74 117-61 96 2-12 31-37 38-96 40m-10 0c-59 2-84 9-96 40-21 63 51 76 96 2m10-42c59 2 84 9 96 40 21 63-51 76-96 2M160 105v112" />',
+                zones: [
+                    conditionalPolygon('155,105 110,61 75,80 95,125 130,125', 112, 101),
+                    conditionalPolygon('155,105 130,125 155,147 155,115', 145, 124),
+                    conditionalPolygon('155,147 95,125 78,160 104,192 130,170', 111, 155),
+                    conditionalPolygon('155,147 130,170 155,174 155,150', 145, 159),
+                    conditionalPolygon('165,105 210,61 245,80 225,125 190,125', 208, 101),
+                    conditionalPolygon('165,105 190,125 165,147 165,115', 175, 124),
+                    conditionalPolygon('165,147 225,125 242,160 216,192 190,170', 209, 155),
+                    conditionalPolygon('165,147 190,170 165,174 165,150', 175, 159),
+                    conditionalRect(156, 105, 8, 45, 4),
+                    conditionalRect(156, 150, 8, 45, 4)
+                ]
+            },
+            {
+                name: 'Kereta', icon: '🚂',
+                outline: '<path d="M45 115h68V75h65l35 40h48v88H45zM65 203a20 20 0 1 0 40 0m110 0a20 20 0 1 0 40 0M178 75v40" />',
+                zones: [
+                    conditionalRect(48, 118, 62, 42, 4), conditionalRect(48, 160, 62, 40, 4),
+                    conditionalRect(114, 78, 60, 42, 4), conditionalPolygon('174,78 208,118 174,118', 188, 100),
+                    conditionalRect(114, 122, 64, 38, 4), conditionalRect(178, 122, 62, 38, 4),
+                    conditionalRect(114, 160, 63, 35, 4), conditionalRect(177, 160, 63, 35, 4),
+                    conditionalEllipse(85, 219, 14, 14), conditionalEllipse(222, 219, 14, 14)
+                ]
+            },
+            {
+                name: 'Kastil', icon: '🏰',
+                outline: '<path d="M55 100h55V70h45v30h10V70h45v30h55v150H55zM132 250v-70h56v70M55 125h210" />',
+                zones: [
+                    conditionalRect(55, 100, 60, 50), conditionalRect(55, 150, 60, 50),
+                    conditionalRect(205, 100, 60, 50), conditionalRect(205, 150, 60, 50),
+                    conditionalRect(115, 100, 45, 50), conditionalRect(160, 100, 45, 50),
+                    conditionalRect(115, 150, 45, 50), conditionalRect(160, 150, 45, 50),
+                    conditionalRect(132, 200, 56, 50, 20),
+                    conditionalRect(160, 70, 45, 30)
+                ]
+            }
+        ];
+        let activeConditionalColoring = null;
+
+        function renderConditionalColoringGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const mode = 'conditionalColoring';
+            const solved = gameState.modeProgress[mode] || 0;
+            const diff = getAutoDifficulty(mode);
+            const badge = getDifficultyBadge(diff);
+            const level = conditionalColorLevels[diff];
+            const pictureIndex = (solved + gameState.challengeSalt) % level.pictureCount;
+            const picture = conditionalPictureVariants[pictureIndex];
+            const availableConditions = Object.keys(conditionalColorRules).slice(0, level.colorCount);
+            const targets = picture.zones.slice(0, level.regionCount).map((zone, index) => ({
+                ...zone,
+                condition: availableConditions[(index + gameState.challengeSalt) % availableConditions.length]
+            }));
+
+            activeConditionalColoring = { picture, targets, filledCount: 0, selectedColor: null };
+            const regionsHtml = targets.map((target, index) => {
+                const rule = conditionalColorRules[target.condition];
+                const attributes = Object.entries(target.attrs).map(([name, value]) => `${name}="${value}"`).join(' ');
+                const label = `Bagian ${index + 1}, ikon ${rule.icon}, warnai ${rule.name}, belum diwarnai`;
+                return `<${target.tag} ${attributes} data-condition="${target.condition}" data-fill="${rule.fill}" fill="#ffffff" stroke="#1f2937" stroke-width="3" stroke-linejoin="round" role="button" tabindex="0" aria-label="${label}" onclick="colorConditionalRegion(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();colorConditionalRegion(this)}" class="conditional-color-region" /><text x="${target.x}" y="${target.y}" text-anchor="middle" dominant-baseline="central" font-size="22" pointer-events="none" aria-hidden="true">${rule.icon}</text>`;
+            }).join('');
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <h1 class="text-2xl font-bold text-slate-800 mb-1">Mewarnai Jika... Maka...</h1>
+                    <p class="text-sm text-slate-600 text-center mb-2">Pilih kuas warna, lalu ketuk bagian bergambar ikon yang cocok.</p>
+                    <div id="conditional-color-palette" class="flex flex-wrap justify-center gap-2 mb-1">
+                        ${availableConditions.map(condition => {
+                            const rule = conditionalColorRules[condition];
+                            return `
+                            <button type="button" data-color="${condition}" onclick="selectConditionalColor('${condition}')"
+                                aria-label="Pilih kuas ${rule.icon}, warna ${rule.name}" aria-pressed="false"
+                                class="${rule.button} min-h-[48px] px-3 rounded-xl text-sm font-bold border-4 border-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-slate-800">
+                                <span aria-hidden="true">${rule.icon}</span> ${rule.name}
+                            </button>
+                        `;
+                        }).join('')}
+                    </div>
+                    <p id="conditional-color-feedback" role="status" aria-live="polite" class="min-h-[1.5rem] text-center text-sm font-bold text-slate-700">Pilih kuas warna untuk mulai!</p>
+                    <p id="conditional-color-progress" class="text-sm font-bold text-slate-600 mb-1" aria-live="polite">✅ 0 / ${targets.length} bagian diwarnai</p>
+                    <div class="w-full bg-white/80 rounded-3xl p-2 border-2 sm:border-4 border-sky-300">
+                        <svg viewBox="0 0 320 278" role="group" aria-label="Gambar ${picture.name} untuk diwarnai sesuai ikon" class="w-full max-h-[34vh] mx-auto">
+                            ${regionsHtml}
+                            <g pointer-events="none" fill="none" stroke="#1f2937" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${picture.outline}</g>
+                        </svg>
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectConditionalColor(condition) {
+            if (gameState.isLocked || gameState.currentMode !== 'conditionalColoring' || !activeConditionalColoring) return;
+            if (!Object.prototype.hasOwnProperty.call(conditionalColorRules, condition)) return;
+            activeConditionalColoring.selectedColor = condition;
+            document.querySelectorAll('#conditional-color-palette button').forEach(button => {
+                const selected = button.dataset.color === condition;
+                button.setAttribute('aria-pressed', String(selected));
+                button.classList.toggle('ring-4', selected);
+                button.classList.toggle('ring-slate-800', selected);
+            });
+            document.getElementById('conditional-color-feedback').textContent =
+                `Kuas ${conditionalColorRules[condition].name} dipilih. Cari ikon yang cocok!`;
+            playSFX('tap');
+        }
+
+        function colorConditionalRegion(region) {
+            const challenge = activeConditionalColoring;
+            if (gameState.isLocked || gameState.currentMode !== 'conditionalColoring' || !challenge ||
+                region.dataset.completed === 'true') return;
+
+            const feedback = document.getElementById('conditional-color-feedback');
+            const condition = region.dataset.condition;
+            const rule = conditionalColorRules[condition];
+            if (!challenge.selectedColor) {
+                feedback.textContent = 'Pilih kuas warna dulu, ya!';
+                return;
+            }
+            if (challenge.selectedColor !== condition) {
+                feedback.textContent = `Ikon ${rule.icon} berarti ${rule.name}. Coba pilih kuas yang cocok!`;
+                playSFX('wrong');
+                return;
+            }
+
+            region.setAttribute('fill', region.dataset.fill);
+            region.dataset.completed = 'true';
+            region.setAttribute('aria-label', `Ikon ${rule.icon}, sudah diwarnai ${rule.name}`);
+            challenge.filledCount++;
+            document.getElementById('conditional-color-progress').textContent =
+                `✅ ${challenge.filledCount} / ${challenge.targets.length} bagian diwarnai`;
+            playSFX('correct');
+
+            if (challenge.filledCount === challenge.targets.length) {
+                showConditionalColoringResult(challenge.picture.name);
+                triggerWin('Hebat! Semua bagian diwarnai sesuai aturan Jika... Maka...!');
+            } else {
+                feedback.textContent = `Benar! Ikon ${rule.icon} jadi ${rule.name}.`;
+            }
+        }
+
+        function showConditionalColoringResult(pictureName) {
+            const preview = document.getElementById('win-coloring-preview');
+            const currentSvg = appContainer.querySelector('svg');
+            if (!currentSvg) throw new Error('Ilustrasi mewarnai tidak ditemukan untuk pratinjau hasil.');
+
+            const resultSvg = currentSvg.cloneNode(true);
+            resultSvg.setAttribute('aria-hidden', 'true');
+            resultSvg.removeAttribute('role');
+            resultSvg.classList.remove('max-h-[34vh]');
+            resultSvg.style.width = '220px';
+            resultSvg.style.maxHeight = '180px';
+            resultSvg.querySelectorAll('text').forEach(icon => icon.remove());
+            resultSvg.querySelectorAll('[data-condition]').forEach(region => {
+                region.removeAttribute('role');
+                region.removeAttribute('tabindex');
+                region.removeAttribute('onclick');
+                region.removeAttribute('onkeydown');
+                region.classList.remove('conditional-color-region');
+            });
+
+            preview.classList.remove('grid', 'hidden');
+            preview.style.width = '220px';
+            preview.setAttribute('aria-label', `Hasil mewarnai ${pictureName}`);
+            preview.innerHTML = '';
+            preview.appendChild(resultSvg);
         }
 
         /* =========================================================================
