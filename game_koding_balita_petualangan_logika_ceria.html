@@ -273,7 +273,7 @@
         </div>
     </div>
 
-    <!-- Modal Belajar dari Kesalahan (Notifikasi Salah + Jawaban Benar + Ganti Soal Baru) -->
+    <!-- Modal Belajar dari Kesalahan -->
     <div id="wrong-modal" class="fixed inset-0 bg-black/55 backdrop-blur-sm hidden items-center justify-center z-40 p-4">
         <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center border-4 border-rose-300 shadow-2xl animate-pop">
             <div class="text-5xl mb-2">💡</div>
@@ -287,7 +287,7 @@
                 </div>
             </div>
 
-            <button onclick="retryWithNewChallenge()"
+            <button id="wrong-retry-button" onclick="retryWithNewChallenge()"
                 class="btn-game btn-orange w-full py-3.5 rounded-2xl text-white text-lg sm:text-xl font-bold border-2 border-white flex items-center justify-center gap-2">
                 <span>🔄</span> <span>COBA SOAL BARU</span>
             </button>
@@ -1581,35 +1581,18 @@
             renderCommandQueue();
         }
 
-        // Mencari rute terpendek (BFS) untuk ditampilkan sebagai contoh jawaban benar saat salah
-        function findShortestPathIcons(level) {
-            const n = level.gridSize;
-            const obsSet = new Set(level.obstacles.map(o => `${o.r},${o.c}`));
-            const queue = [{ r: level.start.r, c: level.start.c, path: [] }];
-            const visited = new Set([`${level.start.r},${level.start.c}`]);
-            const dirs = [
-                { dr: -1, dc: 0, icon: '⬆️' },
-                { dr: 1, dc: 0, icon: '⬇️' },
-                { dr: 0, dc: -1, icon: '⬅️' },
-                { dr: 0, dc: 1, icon: '➡️' }
-            ];
+        function handleDirectionMistake() {
+            gameState.isLocked = false;
+            playSFX('wrong');
+            playerPos = { ...activeDirectionLevel.start };
+            drawGridBoard();
 
-            while (queue.length > 0) {
-                const curr = queue.shift();
-                if (curr.r === level.goal.r && curr.c === level.goal.c) {
-                    return curr.path;
-                }
-                for (const d of dirs) {
-                    const nr = curr.r + d.dr;
-                    const nc = curr.c + d.dc;
-                    const key = `${nr},${nc}`;
-                    if (nr >= 0 && nr < n && nc >= 0 && nc < n && !obsSet.has(key) && !visited.has(key)) {
-                        visited.add(key);
-                        queue.push({ r: nr, c: nc, path: [...curr.path, d.icon] });
-                    }
-                }
+            const board = document.getElementById('grid-board');
+            if (board) {
+                board.classList.remove('animate-shake');
+                void board.offsetWidth;
+                board.classList.add('animate-shake');
             }
-            return ['➡️', '⬆️'];
         }
 
         function runCommandQueue() {
@@ -1640,12 +1623,7 @@
                     isExecutingQueue = false;
                     activeExecIndex = -1;
                     renderCommandQueue();
-
-                    const samplePath = findShortestPathIcons(activeDirectionLevel);
-                    triggerWrong(
-                        "Langkahnya belum sampai ke tujuan!",
-                        samplePath.map(ic => `<span class="bg-white px-2 py-1 rounded-xl border border-emerald-200 text-2xl">${ic}</span>`).join('')
-                    );
+                    handleDirectionMistake();
                     return;
                 }
 
@@ -1665,18 +1643,7 @@
                     isExecutingQueue = false;
                     activeExecIndex = -1;
                     renderCommandQueue();
-
-                    const board = document.getElementById('grid-board');
-                    if (board) {
-                        board.classList.add('animate-shake');
-                    }
-                    const samplePath = findShortestPathIcons(activeDirectionLevel);
-                    setTimeout(() => {
-                        triggerWrong(
-                            hitObs ? "Ups, menabrak batu rintangan!" : "Ups, keluar dari jalur kotak!",
-                            samplePath.map(ic => `<span class="bg-white px-2 py-1 rounded-xl border border-emerald-200 text-2xl">${ic}</span>`).join('')
-                        );
-                    }, 350);
+                    handleDirectionMistake();
                     return;
                 }
 

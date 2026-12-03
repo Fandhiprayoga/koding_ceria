@@ -7,7 +7,7 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 - **Kereta Pola** - Melengkapi urutan gambar dan mengenali pola berulang. Tahap Pintar memiliki variasi pola dan tema emoji acak, gerbong kosong di tengah atau akhir, dan empat pilihan jawaban yang diacak.
 - **Kode Warna Arah** - Memasangkan warna dengan arah panah.
 - **Koding Huruf** - Menerjemahkan urutan warna menjadi huruf menggunakan kamus warna. Jumlah warna dan panjang urutan bertambah pada setiap tahap.
-- **Arah Mobil** - Menyusun blok arah dan loop untuk menggerakkan mobil.
+- **Arah Mobil** - Menyusun blok arah dan loop untuk menggerakkan mobil. Jika jawaban salah, anak mendapat umpan balik tanpa modal kesalahan dan dapat memperbaiki perintah pada soal yang sama.
 - **Pilih Kelompok** - Mengelompokkan benda berdasarkan kategori.
 - **Hitung Emoji** - Berlatih penjumlahan menggunakan emoji.
 - **Matematika Emoji** - Gunakan kamus acak yang memasangkan emoji dengan angka 0–9, lalu pilih emoji hasil penjumlahan atau pengurangan. Hasil dan bilangan soal tidak negatif dan maksimal 5 pada tahap Mudah, 7 pada Sedang, dan 9 pada Pintar; pilihan jawaban bertambah dari tiga menjadi empat pada tahap Pintar. Waktu per soal dapat diatur di Mode Orang Tua (1–600 detik; awal 60, 45, 35 detik). Saat waktu habis, jawaban ditampilkan dan anak dapat mencoba soal baru.
