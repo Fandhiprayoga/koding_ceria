@@ -85,6 +85,34 @@
             outline: 4px solid #0284c7;
             outline-offset: 3px;
         }
+
+        .memory-card-scene {
+            perspective: 700px;
+        }
+        .memory-card-inner {
+            position: relative;
+            display: block;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.45s ease;
+        }
+        .memory-card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+        .memory-card-face {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 1.25rem;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .memory-card-front {
+            transform: rotateY(180deg);
+        }
     </style>
 </head>
 <body class="bg-playful min-h-[100dvh] w-full flex flex-col items-center justify-between text-slate-800 relative">
@@ -324,7 +352,8 @@
             shapeLayering: 0,
             math: 0,
             emojiNumber: 0,
-            treasure: 0
+            treasure: 0,
+            memoryMatch: 0
         };
 
         const defaultEmojiNumberSettings = { seconds: [60, 45, 35] };
@@ -422,7 +451,8 @@
             { id: 'emojiCoordinate', title: 'Tebak Emoji',     subtitle: 'Cari emoji pada koordinat yang ditampilkan', icon: '🎯', color: 'btn-purple' },
             { id: 'coordinateColoring', title: 'Mewarnai Koordinat', subtitle: 'Cocokkan warna dan angka', icon: '🖍️', color: 'btn-pink' },
             { id: 'conditionalColoring', title: 'Mewarnai Jika... Maka...', subtitle: 'Ikuti ikon untuk memilih warna', icon: '🌈', color: 'btn-green' },
-            { id: 'treasure',    title: 'Harta Karun',      subtitle: 'Ikuti panah, temukan harta', icon: '💎', color: 'btn-orange' }
+            { id: 'treasure',    title: 'Harta Karun',      subtitle: 'Ikuti panah, temukan harta', icon: '💎', color: 'btn-orange' },
+            { id: 'memoryMatch', title: 'Intip & Cari Pasangan', subtitle: 'Ingat posisi kartu yang sama', icon: '🃏', color: 'btn-blue' }
         ];
 
         // Menentukan tahap kesulitan (1: Mudah, 2: Sedang, 3: Pintar) secara otomatis
@@ -691,6 +721,7 @@
             else if (m === 'coordinateColoring') renderCoordinateColoringGame();
             else if (m === 'conditionalColoring') renderConditionalColoringGame();
             else if (m === 'treasure') renderTreasureGame();
+            else if (m === 'memoryMatch') renderMemoryMatchGame();
             else renderHome();
         }
 
@@ -1824,6 +1855,126 @@
                     );
                 }, 350);
             }
+        }
+
+        /* =========================================================================
+           GAME: INTIP & CARI PASANGAN (CLASSIC CARD FLIP)
+           ========================================================================= */
+        const MEMORY_MATCH_EMOJIS = ['🍎', '🐶', '🚗', '⭐', '🐱', '🍓', '🚀', '🐸'];
+        let activeMemoryChallenge = null;
+
+        function renderMemoryMatchGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.memoryMatch || 0;
+            const diff = getAutoDifficulty('memoryMatch');
+            const badge = getDifficultyBadge(diff);
+            const pairCount = diff === 1 ? 2 : 3;
+            const mismatchDelay = diff === 1 ? 1400 : (diff === 2 ? 1100 : 900);
+            const selectedEmojis = shuffleItems(MEMORY_MATCH_EMOJIS).slice(0, pairCount);
+            const cards = shuffleItems(selectedEmojis.concat(selectedEmojis))
+                .map(emoji => ({ emoji, matched: false }));
+            activeMemoryChallenge = {
+                cards,
+                previewing: true,
+                flippedCards: [],
+                matchedPairs: 0,
+                mismatchDelay
+            };
+            gameState.isLocked = true;
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div class="bg-white/95 px-4 py-2 rounded-2xl shadow-sm border-2 border-sky-200 mb-3 text-center">
+                        <div class="text-base font-bold text-slate-700">${diff === 3 ? 'Tahap Pintar: kartu yang salah cepat tertutup!' : 'Ingat posisi gambar yang sama!'}</div>
+                        <div id="memory-instruction" class="text-sm text-sky-700 font-medium" aria-live="polite">Intip kartu selama 3 detik 👀</div>
+                    </div>
+                    <div id="memory-card-grid" class="grid ${pairCount === 2 ? 'grid-cols-2 max-w-xs' : 'grid-cols-3'} gap-3 w-full">
+                        ${cards.map((card, index) => `
+                            <button type="button" id="memory-card-${index}" onclick="flipMemoryCard(${index})"
+                                aria-label="Kartu ${index + 1}, terbuka untuk dihafalkan"
+                                aria-pressed="true" disabled
+                                class="memory-card-scene aspect-square rounded-[1.25rem] disabled:cursor-default">
+                                <span class="memory-card-inner is-flipped">
+                                    <span class="memory-card-face memory-card-back bg-sky-500 border-4 border-white shadow-md text-white text-4xl font-bold">?</span>
+                                    <span class="memory-card-face memory-card-front bg-white border-4 border-sky-200 shadow-md text-5xl">${card.emoji}</span>
+                                </span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div id="memory-progress" class="mt-3 px-4 py-2 bg-white/90 rounded-full text-sm font-bold text-slate-600">
+                        Pasangan ditemukan: 0 / ${pairCount}
+                    </div>
+                </div>
+            `;
+
+            gameState.activeTimer = setTimeout(() => {
+                gameState.activeTimer = null;
+                if (gameState.currentMode !== 'memoryMatch' || !activeMemoryChallenge) return;
+                activeMemoryChallenge.previewing = false;
+                gameState.isLocked = false;
+                activeMemoryChallenge.cards.forEach((card, index) => {
+                    setMemoryCardFace(index, false);
+                    document.getElementById(`memory-card-${index}`).disabled = false;
+                });
+                document.getElementById('memory-instruction').textContent = 'Sekarang cari semua pasangannya!';
+                playSFX('tap');
+            }, 3000);
+        }
+
+        function setMemoryCardFace(index, faceUp) {
+            const button = document.getElementById(`memory-card-${index}`);
+            if (!button) return;
+            const card = activeMemoryChallenge.cards[index];
+            const inner = button.querySelector('.memory-card-inner');
+            inner.classList.toggle('is-flipped', faceUp);
+            button.setAttribute('aria-pressed', String(faceUp));
+            button.setAttribute('aria-label', faceUp
+                ? `Kartu ${index + 1}, ${card.emoji}`
+                : `Kartu ${index + 1}, tertutup`);
+        }
+
+        function flipMemoryCard(index) {
+            const challenge = activeMemoryChallenge;
+            if (gameState.isLocked || !challenge || challenge.previewing) return;
+            const card = challenge.cards[index];
+            if (!card || card.matched || challenge.flippedCards.some(item => item.index === index)) return;
+
+            playSFX('tap');
+            setMemoryCardFace(index, true);
+            challenge.flippedCards.push({ index, emoji: card.emoji });
+            if (challenge.flippedCards.length < 2) return;
+
+            const [first, second] = challenge.flippedCards;
+            if (first.emoji === second.emoji) {
+                challenge.cards[first.index].matched = true;
+                challenge.cards[second.index].matched = true;
+                challenge.matchedPairs += 1;
+                challenge.flippedCards = [];
+                document.getElementById(`memory-card-${first.index}`).disabled = true;
+                document.getElementById(`memory-card-${second.index}`).disabled = true;
+                playSFX('correct');
+                document.getElementById('memory-progress').textContent =
+                    `Pasangan ditemukan: ${challenge.matchedPairs} / ${challenge.cards.length / 2}`;
+
+                if (challenge.matchedPairs === challenge.cards.length / 2) {
+                    gameState.isLocked = true;
+                    gameState.activeTimer = setTimeout(() => triggerWin('Hebat! Semua pasangan berhasil ditemukan!'), 450);
+                }
+                return;
+            }
+
+            gameState.isLocked = true;
+            gameState.activeTimer = setTimeout(() => {
+                gameState.activeTimer = null;
+                if (gameState.currentMode !== 'memoryMatch' || activeMemoryChallenge !== challenge) return;
+                challenge.flippedCards.forEach(item => setMemoryCardFace(item.index, false));
+                challenge.flippedCards = [];
+                gameState.isLocked = false;
+            }, challenge.mismatchDelay);
         }
 
         /* =========================================================================
