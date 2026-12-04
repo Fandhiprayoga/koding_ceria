@@ -113,6 +113,22 @@
         .memory-card-front {
             transform: rotateY(180deg);
         }
+        .shuffle-board {
+            position: relative;
+            width: 100%;
+            max-width: 360px;
+            height: 190px;
+            overflow: hidden;
+        }
+        .shuffle-card {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 33.3333%;
+            height: 100%;
+            transition: transform 0.8s ease-in-out;
+            touch-action: manipulation;
+        }
     </style>
 </head>
 <body class="bg-playful min-h-[100dvh] w-full flex flex-col items-center justify-between text-slate-800 relative">
@@ -353,7 +369,8 @@
             math: 0,
             emojiNumber: 0,
             treasure: 0,
-            memoryMatch: 0
+            memoryMatch: 0,
+            cardShuffle: 0
         };
 
         const defaultEmojiNumberSettings = { seconds: [60, 45, 35] };
@@ -424,11 +441,17 @@
             savedProgress = null;
         }
 
+        const initialModeProgress = { ...defaultModeProgress, ...(savedProgress || {}) };
+        if (savedProgress && savedProgress.cardShuffle === undefined && savedProgress.shellGame !== undefined) {
+            initialModeProgress.cardShuffle = savedProgress.shellGame;
+        }
+        delete initialModeProgress.shellGame;
+
         const gameState = {
             stars: parseInt(localStorage.getItem('balita_koding_stars') || '0', 10) || 0,
-            modeProgress: { ...defaultModeProgress, ...(savedProgress || {}) },
+            modeProgress: initialModeProgress,
             soundEnabled: true,
-            currentMode: 'home', // 'home', 'pattern', 'sequence', 'direction', 'sorting', 'conditional', 'coordinate', 'emojiCoordinate', 'letterCipher'
+            currentMode: 'home', // 'home', 'pattern', 'sequence', 'direction', 'sorting', 'conditional', 'coordinate', 'emojiCoordinate', 'letterCipher', 'cardShuffle'
             audioInitialized: false,
             isLocked: false,
             activeTimer: null,
@@ -452,7 +475,8 @@
             { id: 'coordinateColoring', title: 'Mewarnai Koordinat', subtitle: 'Cocokkan warna dan angka', icon: '🖍️', color: 'btn-pink' },
             { id: 'conditionalColoring', title: 'Mewarnai Jika... Maka...', subtitle: 'Ikuti ikon untuk memilih warna', icon: '🌈', color: 'btn-green' },
             { id: 'treasure',    title: 'Harta Karun',      subtitle: 'Ikuti panah, temukan harta', icon: '💎', color: 'btn-orange' },
-            { id: 'memoryMatch', title: 'Intip & Cari Pasangan', subtitle: 'Ingat posisi kartu yang sama', icon: '🃏', color: 'btn-blue' }
+            { id: 'memoryMatch', title: 'Intip & Cari Pasangan', subtitle: 'Ingat posisi kartu yang sama', icon: '🃏', color: 'btn-blue' },
+            { id: 'cardShuffle', title: 'Kartu Flip & Shuffle', subtitle: 'Ingat kartu bintang yang berpindah', icon: '🃏', color: 'btn-purple' }
         ];
 
         // Menentukan tahap kesulitan (1: Mudah, 2: Sedang, 3: Pintar) secara otomatis
@@ -722,6 +746,7 @@
             else if (m === 'conditionalColoring') renderConditionalColoringGame();
             else if (m === 'treasure') renderTreasureGame();
             else if (m === 'memoryMatch') renderMemoryMatchGame();
+            else if (m === 'cardShuffle') renderCardShuffleGame();
             else renderHome();
         }
 
@@ -1975,6 +2000,139 @@
                 challenge.flippedCards = [];
                 gameState.isLocked = false;
             }, challenge.mismatchDelay);
+        }
+
+        /* =========================================================================
+           GAME: KARTU FLIP & SHUFFLE (VISUAL TRACKING)
+           ========================================================================= */
+        const CARD_SHUFFLE_POSITION_NAMES = ['kiri', 'tengah', 'kanan'];
+        let activeCardShuffleChallenge = null;
+
+        function renderCardShuffleGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.cardShuffle || 0;
+            const diff = getAutoDifficulty('cardShuffle');
+            const badge = getDifficultyBadge(diff);
+            const swapCount = diff === 1 ? 2 : (diff === 2 ? 3 : 4);
+            const cardPositions = [0, 1, 2];
+            const starCard = Math.floor(Math.random() * cardPositions.length);
+            activeCardShuffleChallenge = {
+                cardPositions,
+                starCard,
+                swapCount,
+                swapsCompleted: 0,
+                ready: false
+            };
+            gameState.isLocked = true;
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div class="w-full bg-white/95 px-4 py-3 rounded-2xl shadow-sm border-2 border-purple-200 mb-3 text-center">
+                        <h2 class="text-lg font-bold text-slate-700">Kartu mana yang menyimpan bintang? ⭐</h2>
+                        <p id="card-shuffle-instruction" class="text-sm text-purple-700 font-medium" aria-live="polite">
+                            Ingat kartunya, lalu ikuti saat kartu berpindah!
+                        </p>
+                    </div>
+                    <div id="card-shuffle-board" class="shuffle-board mb-3" aria-label="Tiga kartu tertutup">
+                        ${cardPositions.map((position, cardId) => `
+                            <button type="button" id="shuffle-card-${cardId}" onclick="checkCardShuffleAnswer(${cardId})"
+                                aria-label="Kartu posisi ${CARD_SHUFFLE_POSITION_NAMES[position]}${cardId === starCard ? ', ada bintang' : ''}"
+                                disabled
+                                style="transform: translateX(${position * 100}%)"
+                                class="shuffle-card memory-card-scene rounded-2xl disabled:cursor-default">
+                                <span id="shuffle-card-inner-${cardId}" class="memory-card-inner is-flipped">
+                                    <span class="memory-card-face memory-card-back flex-col bg-sky-500 border-4 border-white shadow-md text-white text-5xl font-bold">
+                                        🂠
+                                        <span class="text-xs mt-2">Kartu ${CARD_SHUFFLE_POSITION_NAMES[position]}</span>
+                                    </span>
+                                    <span class="memory-card-face memory-card-front flex-col bg-amber-50 border-4 border-amber-300 shadow-md text-5xl">
+                                        ${cardId === starCard ? '⭐' : '🌙'}
+                                        <span class="text-xs mt-2 font-bold text-amber-700">${cardId === starCard ? 'Bintang' : 'Bukan bintang'}</span>
+                                    </span>
+                                </span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div class="px-4 py-2 bg-white/90 rounded-full text-sm font-bold text-slate-600">
+                        🃏 Kartu berpindah <span id="card-shuffle-count">0</span> / ${swapCount} kali
+                    </div>
+                </div>
+            `;
+
+            gameState.activeTimer = setTimeout(() => {
+                gameState.activeTimer = null;
+                if (gameState.currentMode !== 'cardShuffle' || activeCardShuffleChallenge === null) return;
+                activeCardShuffleChallenge.cardPositions.forEach((position, cardId) => {
+                    document.getElementById(`shuffle-card-inner-${cardId}`).classList.remove('is-flipped');
+                    document.getElementById(`shuffle-card-${cardId}`).setAttribute(
+                        'aria-label', `Kartu posisi ${CARD_SHUFFLE_POSITION_NAMES[position]}`);
+                });
+                document.getElementById('card-shuffle-instruction').textContent = 'Kartunya tertutup—ikuti kartu bintang!';
+                scheduleCardShuffle(activeCardShuffleChallenge);
+            }, 2000);
+        }
+
+        function scheduleCardShuffle(challenge) {
+            gameState.activeTimer = setTimeout(() => {
+                gameState.activeTimer = null;
+                if (gameState.currentMode !== 'cardShuffle' || activeCardShuffleChallenge !== challenge) return;
+
+                const firstPosition = Math.floor(Math.random() * 3);
+                const secondPosition = (firstPosition + 1 + Math.floor(Math.random() * 2)) % 3;
+                const firstCard = challenge.cardPositions.indexOf(firstPosition);
+                const secondCard = challenge.cardPositions.indexOf(secondPosition);
+                challenge.cardPositions[firstCard] = secondPosition;
+                challenge.cardPositions[secondCard] = firstPosition;
+                [firstCard, secondCard].forEach(cardId => {
+                    const position = challenge.cardPositions[cardId];
+                    const button = document.getElementById(`shuffle-card-${cardId}`);
+                    button.style.transform = `translateX(${position * 100}%)`;
+                    button.setAttribute('aria-label', `Kartu posisi ${CARD_SHUFFLE_POSITION_NAMES[position]}`);
+                    const backLabel = button.querySelector('.memory-card-back span');
+                    backLabel.textContent = `Kartu ${CARD_SHUFFLE_POSITION_NAMES[position]}`;
+                });
+                challenge.swapsCompleted += 1;
+                document.getElementById('card-shuffle-count').textContent = challenge.swapsCompleted;
+
+                if (challenge.swapsCompleted < challenge.swapCount) {
+                    scheduleCardShuffle(challenge);
+                    return;
+                }
+
+                gameState.activeTimer = setTimeout(() => {
+                    gameState.activeTimer = null;
+                    if (gameState.currentMode !== 'cardShuffle' || activeCardShuffleChallenge !== challenge) return;
+                    challenge.ready = true;
+                    gameState.isLocked = false;
+                    challenge.cardPositions.forEach((position, cardId) => {
+                        document.getElementById(`shuffle-card-${cardId}`).disabled = false;
+                    });
+                    document.getElementById('card-shuffle-instruction').textContent = 'Sekarang pilih kartu tempat bintang bersembunyi!';
+                }, 850);
+            }, 850);
+        }
+
+        function checkCardShuffleAnswer(cardId) {
+            const challenge = activeCardShuffleChallenge;
+            if (gameState.isLocked || !challenge || !challenge.ready) return;
+            gameState.isLocked = true;
+            clearActiveTimers();
+            document.getElementById(`shuffle-card-inner-${challenge.starCard}`).classList.add('is-flipped');
+
+            if (cardId === challenge.starCard) {
+                playSFX('correct');
+                gameState.activeTimer = setTimeout(() => triggerWin('Hebat! Kamu berhasil mengikuti kartu bintang!'), 450);
+                return;
+            }
+
+            const correctPosition = challenge.cardPositions[challenge.starCard];
+            const correctLabel = CARD_SHUFFLE_POSITION_NAMES[correctPosition];
+            triggerWrong(`Bintangnya ada di kartu ${correctLabel}. Yuk, coba lagi!`,
+                `<span class="text-4xl">⭐ 🃏 ${correctLabel}</span>`);
         }
 
         /* =========================================================================
