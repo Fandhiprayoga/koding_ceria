@@ -171,7 +171,7 @@
 
     <!-- Header / HUD Game (Skor Bintang, Tombol Home & Efek Suara) -->
     <header class="w-full max-w-md px-4 pt-3 pb-2 flex items-center justify-between z-20 shrink-0">
-        <button id="btn-home" onclick="goHome()" aria-label="Menu Utama"
+        <button id="btn-home" onclick="goHome()" aria-label="Menu Utama" disabled
             class="btn-game btn-orange w-13 h-13 sm:w-14 sm:h-14 p-3 rounded-2xl flex items-center justify-center text-white text-2xl font-bold border-2 border-white">
             🏠
         </button>
@@ -183,15 +183,17 @@
         </div>
 
         <!-- Tombol Efek Suara -->
-        <button id="btn-sound" onclick="toggleSound()" aria-label="Efek Suara"
+        <button id="btn-sound" onclick="toggleSound()" aria-label="Efek Suara" disabled
             class="btn-game btn-blue w-13 h-13 sm:w-14 sm:h-14 p-3 rounded-2xl flex items-center justify-center text-white text-2xl font-bold border-2 border-white">
             🔊
         </button>
     </header>
 
+    <div id="storage-warning" role="alert" class="hidden w-full max-w-md mx-4 px-4 py-3 bg-amber-100 text-amber-900 border-2 border-amber-400 rounded-2xl text-sm font-bold z-20"></div>
+
     <!-- Kontainer Utama Aplikasi (Mobile-First Max Width) -->
     <main id="app-container" class="w-full max-w-md flex-1 flex flex-col items-center justify-center px-4 py-3 z-10">
-        <!-- Konten Dinamis Dimuat di Sini -->
+        <p class="text-slate-600 font-bold">⏳ Memuat progres permainan...</p>
     </main>
 
     <!-- Modal Pengaman Parental Gate (Hitungan Sederhana) -->
@@ -382,7 +384,7 @@
         </div>
     </div>
 
-    <script>
+    <script id="game-script" type="text/plain">
         /* =========================================================================
            1. STATE GLOBAL & SISTEM PENYIMPANAN PROGRES ENDLESS
            ========================================================================= */
@@ -413,7 +415,7 @@
         const defaultEmojiNumberSettings = { seconds: [60, 45, 35] };
         let emojiNumberSettings = { ...defaultEmojiNumberSettings };
         try {
-            const saved = localStorage.getItem('balita_koding_emoji_number_settings');
+            const saved = gameStorage.getItem('balita_koding_emoji_number_settings');
             if (saved !== null) {
                 const parsed = JSON.parse(saved);
                 if (!parsed || !Array.isArray(parsed.seconds) || parsed.seconds.length !== 3 ||
@@ -429,7 +431,7 @@
         const defaultTreasureSettings = { seconds: [60, 45, 35] };
         let treasureSettings = { ...defaultTreasureSettings };
         try {
-            const saved = localStorage.getItem('balita_koding_treasure_settings');
+            const saved = gameStorage.getItem('balita_koding_treasure_settings');
             if (saved !== null) {
                 const parsed = JSON.parse(saved);
                 if (!parsed || !Array.isArray(parsed.seconds) || parsed.seconds.length !== 3 ||
@@ -451,7 +453,7 @@
         };
         let mathSettings = { ...defaultMathSettings };
         try {
-            const saved = localStorage.getItem('balita_koding_math_settings');
+            const saved = gameStorage.getItem('balita_koding_math_settings');
             if (saved !== null) {
                 const parsed = JSON.parse(saved);
                 if (!parsed || !Array.isArray(parsed.operations) || parsed.operations.length === 0 ||
@@ -473,7 +475,7 @@
 
         let savedProgress = null;
         try {
-            savedProgress = JSON.parse(localStorage.getItem('balita_koding_progress'));
+            savedProgress = JSON.parse(gameStorage.getItem('balita_koding_progress'));
         } catch (e) {
             savedProgress = null;
         }
@@ -485,9 +487,9 @@
         delete initialModeProgress.shellGame;
 
         const gameState = {
-            stars: parseInt(localStorage.getItem('balita_koding_stars') || '0', 10) || 0,
+            stars: parseInt(gameStorage.getItem('balita_koding_stars') || '0', 10) || 0,
             modeProgress: initialModeProgress,
-            soundEnabled: true,
+            soundEnabled: gameStorage.getItem('balita_koding_sound_enabled') !== 'false',
             currentMode: 'home', // 'home', 'pattern', 'sequence', 'direction', 'sorting', 'conditional', 'coordinate', 'emojiCoordinate', 'letterCipher', 'cardShuffle'
             audioInitialized: false,
             isLocked: false,
@@ -538,12 +540,10 @@
         const starCountEl = document.getElementById('star-count');
 
         function saveProgress() {
-            try {
-                localStorage.setItem('balita_koding_stars', String(gameState.stars));
-                localStorage.setItem('balita_koding_progress', JSON.stringify(gameState.modeProgress));
-            } catch (e) {
-                // Abaikan jika penyimpanan lokal dibatasi browser
-            }
+            gameStorage.setMany({
+                balita_koding_stars: String(gameState.stars),
+                balita_koding_progress: JSON.stringify(gameState.modeProgress)
+            });
         }
 
         function updateStarDisplay() {
@@ -599,6 +599,7 @@
 
         function toggleSound() {
             gameState.soundEnabled = !gameState.soundEnabled;
+            gameStorage.setItem('balita_koding_sound_enabled', String(gameState.soundEnabled));
             const btn = document.getElementById('btn-sound');
             btn.textContent = gameState.soundEnabled ? '🔊' : '🔇';
             if (gameState.soundEnabled) playSFX('tap');
@@ -957,7 +958,7 @@
             modal.classList.add('flex');
         }
 
-        function saveMathSettings(event) {
+        async function saveMathSettings(event) {
             event.preventDefault();
             const operations = Array.from(document.querySelectorAll('input[name="math-operation"]:checked'), input => input.value);
             const maxResult = Number(document.getElementById('math-max-result').value);
@@ -977,10 +978,7 @@
                 return;
             }
             const settings = { operations, maxResult, seconds };
-            try {
-                localStorage.setItem('balita_koding_math_settings', JSON.stringify(settings));
-            } catch (e) {
-                console.error('Pengaturan matematika tidak dapat disimpan.', e);
+            if (!await gameStorage.setItem('balita_koding_math_settings', JSON.stringify(settings))) {
                 message.textContent = 'Pengaturan gagal disimpan. Periksa penyimpanan browser.';
                 return;
             }
@@ -989,7 +987,7 @@
             message.textContent = 'Pengaturan matematika tersimpan.';
         }
 
-        function saveEmojiNumberSettings(event) {
+        async function saveEmojiNumberSettings(event) {
             event.preventDefault();
             const seconds = [1, 2, 3].map(diff => Number(document.getElementById(`emoji-number-time-${diff}`).value));
             const message = document.getElementById('emoji-number-settings-message');
@@ -999,10 +997,7 @@
                 return;
             }
             const settings = { seconds };
-            try {
-                localStorage.setItem('balita_koding_emoji_number_settings', JSON.stringify(settings));
-            } catch (e) {
-                console.error('Pengaturan matematika emoji tidak dapat disimpan.', e);
+            if (!await gameStorage.setItem('balita_koding_emoji_number_settings', JSON.stringify(settings))) {
                 message.textContent = 'Pengaturan gagal disimpan. Periksa penyimpanan browser.';
                 return;
             }
@@ -1011,7 +1006,7 @@
             message.textContent = 'Pengaturan matematika emoji tersimpan.';
         }
 
-        function saveTreasureSettings(event) {
+        async function saveTreasureSettings(event) {
             event.preventDefault();
             const seconds = [1, 2, 3].map(diff => Number(document.getElementById(`treasure-time-${diff}`).value));
             const message = document.getElementById('treasure-settings-message');
@@ -1021,10 +1016,7 @@
                 return;
             }
             const settings = { seconds };
-            try {
-                localStorage.setItem('balita_koding_treasure_settings', JSON.stringify(settings));
-            } catch (e) {
-                console.error('Pengaturan harta karun tidak dapat disimpan.', e);
+            if (!await gameStorage.setItem('balita_koding_treasure_settings', JSON.stringify(settings))) {
                 message.textContent = 'Pengaturan gagal disimpan. Periksa penyimpanan browser.';
                 return;
             }
@@ -3807,7 +3799,7 @@
         const simonRecordKey = 'balita_koding_simon_records';
         let simonRecords = { santai: 0, normal: 0, tantangan: 0 };
         try {
-            const saved = JSON.parse(localStorage.getItem(simonRecordKey) || '{}');
+            const saved = JSON.parse(gameStorage.getItem(simonRecordKey) || '{}');
             Object.keys(simonRecords).forEach(key => {
                 if (saved && Number.isSafeInteger(saved[key]) && saved[key] >= 0) simonRecords[key] = saved[key];
             });
@@ -3819,7 +3811,7 @@
 
         function resetSimonRecords() {
             simonRecords = { santai: 0, normal: 0, tantangan: 0 };
-            try { localStorage.removeItem(simonRecordKey); } catch (e) {}
+            gameStorage.removeItem(simonRecordKey);
         }
 
         function clearSimonTimers() {
@@ -3975,7 +3967,7 @@
             const difficulty = activeSimon.difficulty;
             if (activeSimon.completed > simonRecords[difficulty]) {
                 simonRecords[difficulty] = activeSimon.completed;
-                try { localStorage.setItem(simonRecordKey, JSON.stringify(simonRecords)); } catch (e) {}
+                gameStorage.setItem(simonRecordKey, JSON.stringify(simonRecords));
             }
             document.getElementById('simon-record').textContent = `🏆 ${simonRecords[difficulty]}`;
             const earnedStar = activeSimon.completed % 3 === 0;
@@ -4009,7 +4001,7 @@
         const stackRecordKey = 'balita_koding_stack_record';
         let stackRecord = 0;
         try {
-            const saved = Number(localStorage.getItem(stackRecordKey));
+            const saved = Number(gameStorage.getItem(stackRecordKey));
             if (Number.isSafeInteger(saved) && saved >= 0) stackRecord = saved;
         } catch (e) { /* Penyimpanan tidak tersedia. */ }
         let activeStack = null;
@@ -4018,7 +4010,7 @@
 
         function resetStackRecord() {
             stackRecord = 0;
-            try { localStorage.removeItem(stackRecordKey); } catch (e) {}
+            gameStorage.removeItem(stackRecordKey);
         }
 
         function stopStackGame() {
@@ -4159,7 +4151,7 @@
             gameState.modeProgress.stack++;
             if (activeStack.score > stackRecord) {
                 stackRecord = activeStack.score;
-                try { localStorage.setItem(stackRecordKey, String(stackRecord)); } catch (e) {}
+                gameStorage.setItem(stackRecordKey, String(stackRecord));
             }
             const earnedStar = activeStack.score % 5 === 0;
             if (earnedStar) { gameState.stars++; updateStarDisplay(); }
@@ -4205,7 +4197,7 @@
         const spaceRecordKey = 'balita_koding_space_shooter_record';
         let spaceRecord = 0;
         try {
-            const saved = Number(localStorage.getItem(spaceRecordKey));
+            const saved = Number(gameStorage.getItem(spaceRecordKey));
             if (Number.isSafeInteger(saved) && saved >= 0) spaceRecord = saved;
         } catch (e) { /* Penyimpanan tidak tersedia. */ }
         let activeSpace = null;
@@ -4214,7 +4206,7 @@
 
         function resetSpaceShooterRecord() {
             spaceRecord = 0;
-            try { localStorage.removeItem(spaceRecordKey); } catch (e) {}
+            gameStorage.removeItem(spaceRecordKey);
         }
 
         function stopSpaceShooter() {
@@ -4352,7 +4344,7 @@
             gameState.modeProgress.spaceShooter++;
             if (activeSpace.score > spaceRecord) {
                 spaceRecord = activeSpace.score;
-                try { localStorage.setItem(spaceRecordKey, String(spaceRecord)); } catch (e) {}
+                gameStorage.setItem(spaceRecordKey, String(spaceRecord));
             }
             if (activeSpace.score % 10 === 0) {
                 gameState.stars++;
@@ -4445,10 +4437,120 @@
         /* =========================================================================
            12. INISIALISASI SAAT HALAMAN DIMUAT
            ========================================================================= */
-        window.onload = function () {
-            updateStarDisplay();
-            renderHome();
-        };
+        updateStarDisplay();
+        document.getElementById('btn-sound').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+        renderHome();
+    </script>
+    <script>
+        // Cache dibaca secara sinkron oleh game; setiap perubahan ditulis berurutan ke IndexedDB.
+        const gameStorage = (() => {
+            const cache = new Map();
+            const legacyKeys = [
+                'balita_koding_stars', 'balita_koding_progress', 'balita_koding_math_settings',
+                'balita_koding_emoji_number_settings', 'balita_koding_treasure_settings',
+                'balita_koding_simon_records', 'balita_koding_stack_record',
+                'balita_koding_space_shooter_record', 'balita_koding_sound_enabled'
+            ];
+            const marker = '__legacy_migrated__';
+            let db = null;
+            let queue = Promise.resolve();
+
+            function warn(message) {
+                const warning = document.getElementById('storage-warning');
+                warning.textContent = message;
+                warning.classList.remove('hidden');
+            }
+
+            function openDatabase() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open('koding_ceria', 1);
+                    request.onupgradeneeded = () => {
+                        if (!request.result.objectStoreNames.contains('data')) request.result.createObjectStore('data');
+                    };
+                    request.onblocked = () => warn('Penyimpanan sedang diblokir. Tutup tab game lain, lalu muat ulang halaman.');
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => resolve(request.result);
+                });
+            }
+
+            function loadAndMigrate() {
+                return new Promise((resolve, reject) => {
+                    const transaction = db.transaction('data', 'readwrite');
+                    const store = transaction.objectStore('data');
+                    const markerRequest = store.get(marker);
+                    markerRequest.onsuccess = () => {
+                        if (markerRequest.result === undefined) {
+                            // Data lama tidak dihapus: migrasi hanya ditandai setelah transaksi berhasil.
+                            legacyKeys.forEach(key => {
+                                let value = null;
+                                try { value = localStorage.getItem(key); } catch (e) { /* Data lama tidak tersedia. */ }
+                                if (value !== null) store.put(value, key);
+                            });
+                            store.put('1', marker);
+                        }
+                        const cursorRequest = store.openCursor();
+                        cursorRequest.onsuccess = () => {
+                            const cursor = cursorRequest.result;
+                            if (!cursor) return;
+                            if (cursor.key !== marker) cache.set(cursor.key, cursor.value);
+                            cursor.continue();
+                        };
+                    };
+                    transaction.oncomplete = () => resolve();
+                    transaction.onabort = transaction.onerror = () => reject(transaction.error || new Error('Migrasi penyimpanan gagal'));
+                });
+            }
+
+            function write(changes) {
+                changes.forEach(([key, value]) => value === null ? cache.delete(key) : cache.set(key, value));
+                queue = queue.then(() => new Promise((resolve, reject) => {
+                    if (!db) { reject(new Error('IndexedDB tidak tersedia')); return; }
+                    const transaction = db.transaction('data', 'readwrite');
+                    const store = transaction.objectStore('data');
+                    changes.forEach(([key, value]) => value === null ? store.delete(key) : store.put(value, key));
+                    transaction.oncomplete = () => resolve(true);
+                    transaction.onabort = transaction.onerror = () => reject(transaction.error || new Error('Transaksi penyimpanan gagal'));
+                })).catch(error => {
+                    console.error('Penyimpanan permainan gagal:', error);
+                    warn('⚠️ Progres tidak dapat disimpan di perangkat ini. Periksa izin penyimpanan browser; data sesi ini bisa hilang saat halaman ditutup.');
+                    return false;
+                });
+                return queue;
+            }
+
+            return {
+                async init() {
+                    try {
+                        db = await openDatabase();
+                        db.onversionchange = () => {
+                            db.close();
+                            db = null;
+                            warn('⚠️ Penyimpanan berubah di tab lain. Muat ulang halaman untuk melanjutkan.');
+                        };
+                        await loadAndMigrate();
+                    } catch (error) {
+                        if (db) db.close();
+                        db = null;
+                        cache.clear();
+                        console.error('IndexedDB tidak dapat dimuat:', error);
+                        warn('⚠️ Penyimpanan tidak tersedia. Permainan tetap bisa dimainkan, tetapi progres sesi ini tidak akan tersimpan.');
+                    }
+                },
+                getItem(key) { return cache.has(key) ? cache.get(key) : null; },
+                setItem(key, value) { return write([[key, String(value)]]); },
+                setMany(values) { return write(Object.entries(values)); },
+                removeItem(key) { return write([[key, null]]); }
+            };
+        })();
+
+        gameStorage.init().then(() => {
+            // Jalankan game hanya setelah seluruh data siap, agar progres tidak tertimpa nilai awal.
+            const script = document.createElement('script');
+            script.textContent = document.getElementById('game-script').textContent;
+            document.body.appendChild(script);
+            document.getElementById('btn-home').disabled = false;
+            document.getElementById('btn-sound').disabled = false;
+        });
     </script>
 </body>
 </html>

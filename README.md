@@ -29,13 +29,14 @@ Game pembelajaran logika dan pemrograman dasar untuk balita yang berjalan sepenu
 - Efek konfeti dan suara permainan.
 - Bunyi jam berdetik sejak awal pada Tebak Matematika, Matematika Emoji, Cari dan Hitung, dan Harta Karun, dengan bunyi berbeda pada lima detik terakhir; mengikuti tombol efek suara.
 - Laporan progres untuk orang tua dengan parental gate.
-- Penyimpanan progres dan pengaturan suara menggunakan `localStorage`.
+- Penyimpanan progres, rekor, pengaturan permainan, dan suara menggunakan IndexedDB, dengan migrasi otomatis dari `localStorage` lama pada alamat situs yang sama.
 
 ## Teknologi
 
 - HTML5
 - CSS dan Tailwind CSS CDN
 - JavaScript vanilla
+- IndexedDB untuk penyimpanan data permainan
 - Tone.js untuk efek suara
 - Canvas API untuk efek konfeti
 
@@ -78,7 +79,7 @@ koding_game/
 
 ## Penyimpanan Data
 
-Progres disimpan secara lokal pada browser melalui `localStorage`:
+Progres disimpan secara lokal di IndexedDB pada browser dan perangkat yang digunakan. Basis data bernama `koding_ceria` menggunakan penyimpanan `data` dengan kunci berikut:
 
 - `balita_koding_stars` - jumlah bintang.
 - `balita_koding_progress` - jumlah soal selesai untuk setiap kategori.
@@ -88,4 +89,9 @@ Progres disimpan secara lokal pada browser melalui `localStorage`:
 - `balita_koding_simon_records` - rekor putaran Simon untuk masing-masing tingkat.
 - `balita_koding_stack_record` - rekor jumlah balok dalam satu permainan Stack.
 - `balita_koding_space_shooter_record` - rekor jumlah asteroid dalam satu permainan Space Shooter.
+- `balita_koding_sound_enabled` - pengaturan efek suara.
 Progres, bintang, serta rekor Simon, Stack, dan Space Shooter dapat dihapus melalui tombol **Reset Semua Progres Belajar** pada dashboard orang tua; pengaturan waktu dan matematika tetap tersimpan.
+
+Saat pertama kali dibuka pada alamat situs yang sama, data lama dari `localStorage` disalin ke IndexedDB. Data lama tidak dihapus. Jika IndexedDB tidak tersedia atau penyimpanan gagal, game menampilkan peringatan dan progres sesi mungkin tidak tersimpan.
+
+IndexedDB bukan penyimpanan cloud: data tidak otomatis berpindah antarperangkat atau browser dan dapat hilang jika data situs dihapus, pada mode privat, atau karena kebijakan browser. Saat game disematkan di Google Sites, browser dapat membatasi atau memisahkan penyimpanan iframe. Mengubah alamat atau domain game juga dapat membuat data sebelumnya tidak terlihat. Membuka file langsung (`file://`) dapat memiliki perilaku penyimpanan berbeda antarbrowser; gunakan HTTPS untuk deployment.
