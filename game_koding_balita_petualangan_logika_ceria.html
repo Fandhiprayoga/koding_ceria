@@ -643,15 +643,23 @@
 
             const mode = gameState.currentMode;
             const prevDiff = getAutoDifficulty(mode);
+            const prevCardShuffleLevel = mode === 'cardShuffle'
+                ? getCardShuffleDifficulty(gameState.modeProgress.cardShuffle || 0).challengeLevel
+                : null;
             gameState.stars += 1;
             gameState.modeProgress[mode] = (gameState.modeProgress[mode] || 0) + 1;
             const newDiff = getAutoDifficulty(mode);
+            const newCardShuffleLevel = mode === 'cardShuffle'
+                ? getCardShuffleDifficulty(gameState.modeProgress.cardShuffle).challengeLevel
+                : null;
             saveProgress();
             updateStarDisplay();
 
             const modal = document.getElementById('win-modal');
             const sub = document.getElementById('win-subtitle');
-            if (newDiff > prevDiff) {
+            if (mode === 'cardShuffle' && prevDiff === 3 && newCardShuffleLevel > prevCardShuffleLevel) {
+                sub.textContent = `🚀 Tantangan Shuffle naik ke level ${newCardShuffleLevel}! ${subtitleText}`;
+            } else if (newDiff > prevDiff) {
                 sub.textContent = `🎉 Naik ke Tahap ${newDiff}! ${subtitleText}`;
             } else {
                 sub.textContent = `${subtitleText} (Soal #${gameState.modeProgress[mode]} Selesai)`;
@@ -2008,12 +2016,22 @@
         const CARD_SHUFFLE_POSITION_NAMES = ['kiri', 'tengah', 'kanan'];
         let activeCardShuffleChallenge = null;
 
+        function getCardShuffleDifficulty(solved) {
+            const stageThreeQuestions = Math.max(0, solved - 6);
+            const challengeLevel = Math.floor(stageThreeQuestions / 10) + 1;
+            return {
+                challengeLevel,
+                swapCount: 4 + Math.floor(stageThreeQuestions / 10)
+            };
+        }
+
         function renderCardShuffleGame() {
             document.getElementById('btn-home').style.visibility = 'visible';
             const solved = gameState.modeProgress.cardShuffle || 0;
             const diff = getAutoDifficulty('cardShuffle');
             const badge = getDifficultyBadge(diff);
-            const swapCount = diff === 1 ? 2 : (diff === 2 ? 3 : 4);
+            const challengeDifficulty = getCardShuffleDifficulty(solved);
+            const swapCount = diff === 1 ? 2 : (diff === 2 ? 3 : challengeDifficulty.swapCount);
             const cardPositions = [0, 1, 2];
             const starCard = Math.floor(Math.random() * cardPositions.length);
             activeCardShuffleChallenge = {
@@ -2030,6 +2048,7 @@
                     <div class="flex items-center gap-2 mb-2">
                         <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
                         <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                        ${diff === 3 ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 border border-purple-200 text-purple-700">Tantangan ${challengeDifficulty.challengeLevel}</span>` : ''}
                     </div>
                     <div class="w-full bg-white/95 px-4 py-3 rounded-2xl shadow-sm border-2 border-purple-200 mb-3 text-center">
                         <h2 class="text-lg font-bold text-slate-700">Kartu mana yang menyimpan bintang? ⭐</h2>
@@ -2059,6 +2078,7 @@
                     </div>
                     <div class="px-4 py-2 bg-white/90 rounded-full text-sm font-bold text-slate-600">
                         🃏 Kartu berpindah <span id="card-shuffle-count">0</span> / ${swapCount} kali
+                        ${diff === 3 ? `<span class="block text-xs text-purple-600 mt-1">Setiap 10 soal tahap Pintar, kartu bertukar 1 kali lebih banyak.</span>` : ''}
                     </div>
                 </div>
             `;
