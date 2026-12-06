@@ -129,6 +129,19 @@
             transition: transform 0.8s ease-in-out;
             touch-action: manipulation;
         }
+        .simon-pad {
+            transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+        }
+        .simon-pad.is-lit {
+            filter: brightness(1.5);
+            transform: scale(1.05);
+            box-shadow: 0 0 0 5px white, 0 0 24px 8px rgba(255, 255, 255, 0.95);
+            z-index: 1;
+        }
+        .simon-pad:focus-visible {
+            outline: 4px solid #0f172a;
+            outline-offset: 3px;
+        }
     </style>
 </head>
 <body class="bg-playful min-h-[100dvh] w-full flex flex-col items-center justify-between text-slate-800 relative">
@@ -370,7 +383,8 @@
             emojiNumber: 0,
             treasure: 0,
             memoryMatch: 0,
-            cardShuffle: 0
+            cardShuffle: 0,
+            simon: 0
         };
 
         const defaultEmojiNumberSettings = { seconds: [60, 45, 35] };
@@ -476,7 +490,8 @@
             { id: 'conditionalColoring', title: 'Mewarnai Jika... Maka...', subtitle: 'Ikuti ikon untuk memilih warna', icon: '🌈', color: 'btn-green' },
             { id: 'treasure',    title: 'Harta Karun',      subtitle: 'Ikuti panah, temukan harta', icon: '💎', color: 'btn-orange' },
             { id: 'memoryMatch', title: 'Intip & Cari Pasangan', subtitle: 'Ingat posisi kartu yang sama', icon: '🃏', color: 'btn-blue' },
-            { id: 'cardShuffle', title: 'Kartu Flip & Shuffle', subtitle: 'Ingat kartu bintang yang berpindah', icon: '🃏', color: 'btn-purple' }
+            { id: 'cardShuffle', title: 'Kartu Flip & Shuffle', subtitle: 'Ingat kartu bintang yang berpindah', icon: '🃏', color: 'btn-purple' },
+            { id: 'simon', title: 'Simon: Ingat Urutan', subtitle: 'Tantangan memori untuk semua umur', icon: '🧠', color: 'btn-green' }
         ];
 
         // Menentukan tahap kesulitan (1: Mudah, 2: Sedang, 3: Pintar) secara otomatis
@@ -712,6 +727,7 @@
         function goHome() {
             playSFX('tap');
             clearActiveTimers();
+            stopSimonGame();
             closeWinModal();
             closeWrongModal();
             gameState.currentMode = 'home';
@@ -722,6 +738,7 @@
         function startMode(mode) {
             playSFX('tap');
             clearActiveTimers();
+            stopSimonGame();
             closeWrongModal();
             gameState.currentMode = mode;
             gameState.isLocked = false;
@@ -763,6 +780,7 @@
             else if (m === 'treasure') renderTreasureGame();
             else if (m === 'memoryMatch') renderMemoryMatchGame();
             else if (m === 'cardShuffle') renderCardShuffleGame();
+            else if (m === 'simon') renderSimonGame();
             else renderHome();
         }
 
@@ -788,8 +806,8 @@
                             </div>
                         </div>
                         <div class="bg-black/20 px-2.5 py-1.5 rounded-2xl text-right shrink-0">
-                            <div class="text-xs font-bold">Tahap ${diff}</div>
-                            <div class="text-[11px] text-amber-200 font-bold">⭐ ${solved}</div>
+                            <div class="text-xs font-bold">${m.id === 'simon' ? 'Endless' : `Tahap ${diff}`}</div>
+                            <div class="text-[11px] text-amber-200 font-bold">${m.id === 'simon' ? `✅ ${solved}` : `⭐ ${solved}`}</div>
                         </div>
                     </button>
                 `;
@@ -891,7 +909,7 @@
                     <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3">
                         <div class="flex items-center justify-between mb-1">
                             <span class="font-bold text-sm text-slate-800">${m.icon} ${m.title}</span>
-                            <span class="text-xs font-bold text-sky-600">Tahap ${diff} • ${solved} Soal</span>
+                            <span class="text-xs font-bold text-sky-600">${m.id === 'simon' ? `${solved} Putaran` : `Tahap ${diff} • ${solved} Soal`}</span>
                         </div>
                         <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                             <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${pct}%"></div>
@@ -1003,6 +1021,7 @@
             gameState.stars = 0;
             gameState.modeProgress = { ...defaultModeProgress };
             gameState.challengeSalt = 0;
+            resetSimonRecords();
             saveProgress();
             updateStarDisplay();
             closeParentalDashboard();
@@ -3619,6 +3638,221 @@
                 setTimeout(() => triggerWrong(`Kamu memilih ${treasureCode(r, c)}. Yuk, ikuti panahnya satu per satu:`, answerHtml), 900);
             }
         }
+
+        /* =========================================================================
+           SIMON: PERMAINAN MEMORI URUTAN TANPA BATAS
+           ========================================================================= */
+        const simonLevels = {
+            santai: { label: 'Santai', count: 4, on: 650, gap: 350, description: '4 tombol • tempo lambat • boleh mencoba lagi' },
+            normal: { label: 'Normal', count: 4, on: 450, gap: 250, description: '4 tombol • tempo sedang • salah mengakhiri permainan' },
+            tantangan: { label: 'Tantangan', count: 6, on: 320, gap: 180, description: '6 tombol • tempo cepat • salah mengakhiri permainan' }
+        };
+        const simonPads = [
+            { name: 'Merah', icon: '♥', color: 'btn-pink', note: 'C4' },
+            { name: 'Biru', icon: '●', color: 'btn-blue', note: 'E4' },
+            { name: 'Hijau', icon: '▲', color: 'btn-green', note: 'G4' },
+            { name: 'Oranye', icon: '★', color: 'btn-orange', note: 'C5' },
+            { name: 'Ungu', icon: '◆', color: 'btn-purple', note: 'E5' },
+            { name: 'Biru tua', icon: '☾', color: 'bg-indigo-700', note: 'G5' }
+        ];
+        const simonRecordKey = 'balita_koding_simon_records';
+        let simonRecords = { santai: 0, normal: 0, tantangan: 0 };
+        try {
+            const saved = JSON.parse(localStorage.getItem(simonRecordKey) || '{}');
+            Object.keys(simonRecords).forEach(key => {
+                if (saved && Number.isSafeInteger(saved[key]) && saved[key] >= 0) simonRecords[key] = saved[key];
+            });
+        } catch (e) {
+            // Rekor tidak tersedia; mulai dari nol.
+        }
+        let activeSimon = null;
+        const simonTimers = new Set();
+
+        function resetSimonRecords() {
+            simonRecords = { santai: 0, normal: 0, tantangan: 0 };
+            try { localStorage.removeItem(simonRecordKey); } catch (e) {}
+        }
+
+        function clearSimonTimers() {
+            simonTimers.forEach(timer => clearTimeout(timer));
+            simonTimers.clear();
+        }
+
+        function stopSimonGame() {
+            clearSimonTimers();
+            activeSimon = null;
+        }
+
+        function scheduleSimon(callback, delay) {
+            const timer = setTimeout(() => {
+                simonTimers.delete(timer);
+                if (activeSimon && gameState.currentMode === 'simon') callback();
+            }, delay);
+            simonTimers.add(timer);
+        }
+
+        function renderSimonGame() {
+            stopSimonGame();
+            document.getElementById('btn-home').style.visibility = 'visible';
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="text-5xl mb-2">🧠</div>
+                    <h1 class="text-3xl font-bold text-slate-800 text-center">Simon: Ingat Urutan</h1>
+                    <p class="text-slate-600 text-center mt-2 mb-5">Amati cahaya dan suara, lalu ulangi urutannya. Berapa panjang yang bisa kamu ingat?</p>
+                    <div class="w-full space-y-3">
+                        ${Object.entries(simonLevels).map(([key, level]) => `
+                            <button onclick="startSimon('${key}')" class="btn-game ${key === 'santai' ? 'btn-green' : key === 'normal' ? 'btn-blue' : 'btn-purple'} w-full p-4 rounded-2xl text-white text-left border-2 border-white">
+                                <span class="flex justify-between items-center gap-2"><span class="text-xl font-bold">${level.label}</span><span class="text-sm">🏆 Rekor ${simonRecords[key]}</span></span>
+                                <span class="block text-sm mt-1 text-white/90">${level.description}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    <p class="text-xs text-slate-500 text-center mt-5">Urutan bertambah satu langkah setiap putaran. Dapatkan ⭐ setiap 3 putaran!</p>
+                </div>`;
+        }
+
+        function startSimon(difficulty) {
+            if (!Object.prototype.hasOwnProperty.call(simonLevels, difficulty)) return;
+            stopSimonGame();
+            playSFX('tap');
+            const level = simonLevels[difficulty];
+            activeSimon = { difficulty, sequence: [], inputIndex: 0, completed: 0, phase: 'playing' };
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="w-full flex items-center justify-between gap-2 mb-3">
+                        <span class="bg-emerald-100 text-emerald-800 border-2 border-emerald-300 px-3 py-1 rounded-full text-sm font-bold">🧠 ${level.label}</span>
+                        <button onclick="renderSimonGame()" class="text-sm font-bold text-slate-600 bg-white px-3 py-2 rounded-xl border-2 border-slate-200">Ganti tingkat</button>
+                    </div>
+                    <div class="w-full grid grid-cols-2 gap-3 mb-3 text-center">
+                        <div class="bg-white rounded-2xl border-2 border-sky-200 p-2"><div class="text-xs text-slate-500">Putaran</div><div id="simon-round" class="text-xl font-bold text-sky-700">1</div></div>
+                        <div class="bg-white rounded-2xl border-2 border-amber-200 p-2"><div class="text-xs text-slate-500">Rekor ${level.label}</div><div id="simon-record" class="text-xl font-bold text-amber-600">🏆 ${simonRecords[difficulty]}</div></div>
+                    </div>
+                    <div class="w-full bg-white/90 border-2 border-slate-200 rounded-2xl p-3 text-center mb-4 min-h-[76px]">
+                        <p id="simon-status" role="status" aria-live="polite" class="font-bold text-slate-700">Perhatikan urutannya...</p>
+                        <p id="simon-progress" class="text-sm text-slate-500 mt-1"></p>
+                    </div>
+                    <div class="w-full grid ${level.count === 6 ? 'grid-cols-3' : 'grid-cols-2'} gap-3" aria-label="Tombol urutan Simon">
+                        ${simonPads.slice(0, level.count).map((pad, index) => `
+                            <button id="simon-pad-${index}" onclick="pickSimonPad(${index})" aria-label="${pad.name}, ${pad.icon}" disabled
+                                class="simon-pad btn-game ${pad.color} relative min-h-[100px] sm:min-h-[120px] rounded-3xl text-white border-4 border-white flex flex-col items-center justify-center">
+                                <span aria-hidden="true" class="text-4xl sm:text-5xl leading-none">${pad.icon}</span><span class="text-sm font-bold mt-2">${pad.name}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div id="simon-actions" class="w-full mt-5"></div>
+                </div>`;
+            nextSimonRound();
+        }
+
+        function setSimonPadsEnabled(enabled) {
+            document.querySelectorAll('.simon-pad').forEach(button => { button.disabled = !enabled; });
+        }
+
+        function playSimonNote(index) {
+            if (!gameState.soundEnabled || !synth) return;
+            try { synth.triggerAttackRelease(simonPads[index].note, '8n', Tone.now()); } catch (e) {}
+        }
+
+        function lightSimonPad(index, duration) {
+            const pad = document.getElementById(`simon-pad-${index}`);
+            if (!pad) return;
+            pad.classList.add('is-lit');
+            playSimonNote(index);
+            scheduleSimon(() => pad.classList.remove('is-lit'), duration);
+        }
+
+        function nextSimonRound() {
+            const level = simonLevels[activeSimon.difficulty];
+            activeSimon.sequence.push(Math.floor(Math.random() * level.count));
+            document.getElementById('simon-round').textContent = activeSimon.sequence.length;
+            playSimonSequence();
+        }
+
+        function playSimonSequence() {
+            if (!activeSimon || gameState.currentMode !== 'simon') return;
+            clearSimonTimers();
+            document.querySelectorAll('.simon-pad').forEach(pad => pad.classList.remove('is-lit'));
+            if (document.hidden) {
+                pauseSimonSequence();
+                return;
+            }
+            const level = simonLevels[activeSimon.difficulty];
+            activeSimon.phase = 'playing';
+            activeSimon.inputIndex = 0;
+            setSimonPadsEnabled(false);
+            document.getElementById('simon-status').textContent = '👀 Perhatikan urutannya...';
+            document.getElementById('simon-progress').textContent = `${activeSimon.sequence.length} langkah`;
+            document.getElementById('simon-actions').innerHTML = '';
+            let index = 0;
+            function playNext() {
+                if (index >= activeSimon.sequence.length) {
+                    activeSimon.phase = 'input';
+                    setSimonPadsEnabled(true);
+                    document.getElementById('simon-status').textContent = '✨ Giliranmu! Ulangi urutannya.';
+                    document.getElementById('simon-progress').textContent = `0 / ${activeSimon.sequence.length} langkah`;
+                    return;
+                }
+                lightSimonPad(activeSimon.sequence[index++], level.on);
+                scheduleSimon(playNext, level.on + level.gap);
+            }
+            scheduleSimon(playNext, 600);
+        }
+
+        function pickSimonPad(index) {
+            if (!activeSimon || activeSimon.phase !== 'input' || gameState.currentMode !== 'simon') return;
+            lightSimonPad(index, 180);
+            if (index !== activeSimon.sequence[activeSimon.inputIndex]) {
+                activeSimon.phase = 'failed';
+                setSimonPadsEnabled(false);
+                playSFX('wrong');
+                const relaxed = activeSimon.difficulty === 'santai';
+                document.getElementById('simon-status').textContent = relaxed ? '💡 Belum tepat. Yuk, coba urutan yang sama!' : '💪 Permainan selesai. Hebat sudah mencoba!';
+                document.getElementById('simon-progress').textContent = `Putaran selesai: ${activeSimon.completed} • Rekor: ${simonRecords[activeSimon.difficulty]}`;
+                document.getElementById('simon-actions').innerHTML = `
+                    <div class="flex gap-2">
+                        ${relaxed ? '<button onclick="playSimonSequence()" class="btn-game btn-green flex-1 p-3 rounded-2xl text-white font-bold border-2 border-white">🔁 Coba lagi</button>' : ''}
+                        <button onclick="startSimon(activeSimon.difficulty)" class="btn-game btn-orange flex-1 p-3 rounded-2xl text-white font-bold border-2 border-white">🔄 Main baru</button>
+                    </div>`;
+                return;
+            }
+            activeSimon.inputIndex++;
+            document.getElementById('simon-progress').textContent = `${activeSimon.inputIndex} / ${activeSimon.sequence.length} langkah`;
+            if (activeSimon.inputIndex < activeSimon.sequence.length) return;
+
+            activeSimon.phase = 'between';
+            setSimonPadsEnabled(false);
+            activeSimon.completed++;
+            gameState.modeProgress.simon++;
+            const difficulty = activeSimon.difficulty;
+            if (activeSimon.completed > simonRecords[difficulty]) {
+                simonRecords[difficulty] = activeSimon.completed;
+                try { localStorage.setItem(simonRecordKey, JSON.stringify(simonRecords)); } catch (e) {}
+            }
+            document.getElementById('simon-record').textContent = `🏆 ${simonRecords[difficulty]}`;
+            const earnedStar = activeSimon.completed % 3 === 0;
+            if (earnedStar) {
+                gameState.stars++;
+                updateStarDisplay();
+            }
+            saveProgress();
+            document.getElementById('simon-status').textContent = earnedStar ? '⭐ Hebat! Kamu mendapat bintang!' : '🎉 Benar! Bersiap untuk putaran berikutnya.';
+            scheduleSimon(nextSimonRound, 1200);
+        }
+
+        function pauseSimonSequence() {
+            clearSimonTimers();
+            activeSimon.phase = 'paused';
+            setSimonPadsEnabled(false);
+            document.querySelectorAll('.simon-pad').forEach(pad => pad.classList.remove('is-lit'));
+            document.getElementById('simon-status').textContent = '⏸️ Urutan dijeda. Putar lagi saat siap.';
+            document.getElementById('simon-actions').innerHTML = '<button onclick="playSimonSequence()" class="btn-game btn-blue w-full p-3 rounded-2xl text-white font-bold border-2 border-white">▶️ Putar urutan</button>';
+        }
+
+        // Jangan biarkan urutan terlewat ketika pemain berpindah tab.
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden || !activeSimon || gameState.currentMode !== 'simon' || activeSimon.phase !== 'playing') return;
+            pauseSimonSequence();
+        });
 
         /* =========================================================================
            12. INISIALISASI SAAT HALAMAN DIMUAT
