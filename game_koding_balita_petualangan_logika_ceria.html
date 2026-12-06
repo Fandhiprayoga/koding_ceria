@@ -646,11 +646,17 @@
             const prevCardShuffleLevel = mode === 'cardShuffle'
                 ? getCardShuffleDifficulty(gameState.modeProgress.cardShuffle || 0).challengeLevel
                 : null;
+            const prevMemoryLevel = mode === 'memoryMatch'
+                ? getMemoryMatchDifficulty(gameState.modeProgress.memoryMatch || 0).challengeLevel
+                : null;
             gameState.stars += 1;
             gameState.modeProgress[mode] = (gameState.modeProgress[mode] || 0) + 1;
             const newDiff = getAutoDifficulty(mode);
             const newCardShuffleLevel = mode === 'cardShuffle'
                 ? getCardShuffleDifficulty(gameState.modeProgress.cardShuffle).challengeLevel
+                : null;
+            const newMemoryLevel = mode === 'memoryMatch'
+                ? getMemoryMatchDifficulty(gameState.modeProgress.memoryMatch).challengeLevel
                 : null;
             saveProgress();
             updateStarDisplay();
@@ -659,6 +665,8 @@
             const sub = document.getElementById('win-subtitle');
             if (mode === 'cardShuffle' && prevDiff === 3 && newCardShuffleLevel > prevCardShuffleLevel) {
                 sub.textContent = `🚀 Tantangan Shuffle naik ke level ${newCardShuffleLevel}! ${subtitleText}`;
+            } else if (mode === 'memoryMatch' && prevDiff === 3 && newMemoryLevel > prevMemoryLevel) {
+                sub.textContent = `🚀 Tantangan Pasangan naik ke level ${newMemoryLevel}! ${subtitleText}`;
             } else if (newDiff > prevDiff) {
                 sub.textContent = `🎉 Naik ke Tahap ${newDiff}! ${subtitleText}`;
             } else {
@@ -1893,15 +1901,22 @@
         /* =========================================================================
            GAME: INTIP & CARI PASANGAN (CLASSIC CARD FLIP)
            ========================================================================= */
-        const MEMORY_MATCH_EMOJIS = ['🍎', '🐶', '🚗', '⭐', '🐱', '🍓', '🚀', '🐸'];
+        const MEMORY_MATCH_EMOJIS = ['🍎', '🐶', '🚗', '⭐', '🐱', '🍓', '🚀', '🐸', '🍌', '🐼', '🌻', '🐢'];
         let activeMemoryChallenge = null;
+
+        function getMemoryMatchDifficulty(solved) {
+            const stageThreeQuestions = Math.max(0, solved - 6);
+            const pairCount = Math.min(3 + Math.floor(stageThreeQuestions / 10), MEMORY_MATCH_EMOJIS.length);
+            return { pairCount, challengeLevel: pairCount - 2 };
+        }
 
         function renderMemoryMatchGame() {
             document.getElementById('btn-home').style.visibility = 'visible';
             const solved = gameState.modeProgress.memoryMatch || 0;
             const diff = getAutoDifficulty('memoryMatch');
             const badge = getDifficultyBadge(diff);
-            const pairCount = diff === 1 ? 2 : 3;
+            const challengeDifficulty = getMemoryMatchDifficulty(solved);
+            const pairCount = diff === 1 ? 2 : (diff === 2 ? 3 : challengeDifficulty.pairCount);
             const mismatchDelay = diff === 1 ? 1400 : (diff === 2 ? 1100 : 900);
             const selectedEmojis = shuffleItems(MEMORY_MATCH_EMOJIS).slice(0, pairCount);
             const cards = shuffleItems(selectedEmojis.concat(selectedEmojis))
@@ -1917,15 +1932,17 @@
 
             appContainer.innerHTML = `
                 <div class="w-full flex flex-col items-center animate-pop">
-                    <div class="flex items-center gap-2 mb-2">
+                    <div class="flex flex-wrap justify-center items-center gap-2 mb-2">
                         <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
                         <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                        ${diff === 3 ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 border border-purple-200 text-purple-700">Tantangan ${challengeDifficulty.challengeLevel}</span>` : ''}
                     </div>
                     <div class="bg-white/95 px-4 py-2 rounded-2xl shadow-sm border-2 border-sky-200 mb-3 text-center">
                         <div class="text-base font-bold text-slate-700">${diff === 3 ? 'Tahap Pintar: kartu yang salah cepat tertutup!' : 'Ingat posisi gambar yang sama!'}</div>
                         <div id="memory-instruction" class="text-sm text-sky-700 font-medium" aria-live="polite">Intip kartu selama 3 detik 👀</div>
+                        ${diff === 3 ? `<div class="text-xs text-purple-600 mt-1">Setiap 10 soal tahap Pintar, bertambah 1 pasangan (maksimal ${MEMORY_MATCH_EMOJIS.length} pasangan).</div>` : ''}
                     </div>
-                    <div id="memory-card-grid" class="grid ${pairCount === 2 ? 'grid-cols-2 max-w-xs' : 'grid-cols-3'} gap-3 w-full">
+                    <div id="memory-card-grid" class="grid ${pairCount === 2 ? 'grid-cols-2 max-w-xs' : (pairCount <= 3 ? 'grid-cols-3' : 'grid-cols-4')} gap-2 sm:gap-3 w-full">
                         ${cards.map((card, index) => `
                             <button type="button" id="memory-card-${index}" onclick="flipMemoryCard(${index})"
                                 aria-label="Kartu ${index + 1}, terbuka untuk dihafalkan"
@@ -1933,7 +1950,7 @@
                                 class="memory-card-scene aspect-square rounded-[1.25rem] disabled:cursor-default">
                                 <span class="memory-card-inner is-flipped">
                                     <span class="memory-card-face memory-card-back bg-sky-500 border-4 border-white shadow-md text-white text-4xl font-bold">?</span>
-                                    <span class="memory-card-face memory-card-front bg-white border-4 border-sky-200 shadow-md text-5xl">${card.emoji}</span>
+                                    <span class="memory-card-face memory-card-front bg-white border-4 border-sky-200 shadow-md ${pairCount > 3 ? 'text-3xl sm:text-5xl' : 'text-5xl'}">${card.emoji}</span>
                                 </span>
                             </button>
                         `).join('')}
