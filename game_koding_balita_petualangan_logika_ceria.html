@@ -406,6 +406,7 @@
             cardShuffle: 0,
             simon: 0,
             stack: 0,
+            spaceShooter: 0,
             patternGrid: 0
         };
 
@@ -515,6 +516,7 @@
             { id: 'cardShuffle', title: 'Kartu Flip & Shuffle', subtitle: 'Ingat kartu bintang yang berpindah', icon: '🃏', color: 'btn-purple' },
             { id: 'simon', title: 'Simon: Ingat Urutan', subtitle: 'Tantangan memori untuk semua umur', icon: '🧠', color: 'btn-green' },
             { id: 'stack', title: 'Stack: Menara Ceria', subtitle: 'Susun balok setinggi mungkin!', icon: '🏗️', color: 'btn-orange' },
+            { id: 'spaceShooter', title: 'Space Shooter: Penjaga Bintang', subtitle: 'Lindungi pesawat dari asteroid!', icon: '🚀', color: 'btn-blue' },
             { id: 'patternGrid', title: 'Pattern Grid', subtitle: 'Ingat kotak yang menyala', icon: '🟨', color: 'btn-blue' }
         ];
 
@@ -753,6 +755,7 @@
             clearActiveTimers();
             stopSimonGame();
             stopStackGame();
+            stopSpaceShooter();
             closeWinModal();
             closeWrongModal();
             gameState.currentMode = 'home';
@@ -765,6 +768,7 @@
             clearActiveTimers();
             stopSimonGame();
             stopStackGame();
+            stopSpaceShooter();
             closeWrongModal();
             gameState.currentMode = mode;
             gameState.isLocked = false;
@@ -808,6 +812,7 @@
             else if (m === 'cardShuffle') renderCardShuffleGame();
             else if (m === 'simon') renderSimonGame();
             else if (m === 'stack') renderStackGame();
+            else if (m === 'spaceShooter') renderSpaceShooter();
             else if (m === 'patternGrid') renderPatternGridGame();
             else renderHome();
         }
@@ -834,8 +839,8 @@
                             </div>
                         </div>
                         <div class="bg-black/20 px-2.5 py-1.5 rounded-2xl text-right shrink-0">
-                            <div class="text-xs font-bold">${['simon', 'stack'].includes(m.id) ? 'Endless' : `Tahap ${diff}`}</div>
-                            <div class="text-[11px] text-amber-200 font-bold">${['simon', 'stack'].includes(m.id) ? `✅ ${solved}` : `⭐ ${solved}`}</div>
+                            <div class="text-xs font-bold">${['simon', 'stack', 'spaceShooter'].includes(m.id) ? 'Endless' : `Tahap ${diff}`}</div>
+                            <div class="text-[11px] text-amber-200 font-bold">${['simon', 'stack', 'spaceShooter'].includes(m.id) ? `✅ ${solved}` : `⭐ ${solved}`}</div>
                         </div>
                     </button>
                 `;
@@ -937,7 +942,7 @@
                     <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3">
                         <div class="flex items-center justify-between mb-1">
                             <span class="font-bold text-sm text-slate-800">${m.icon} ${m.title}</span>
-                            <span class="text-xs font-bold text-sky-600">${m.id === 'simon' ? `${solved} Putaran` : m.id === 'stack' ? `${solved} Balok` : `Tahap ${diff} • ${solved} Soal`}</span>
+                            <span class="text-xs font-bold text-sky-600">${m.id === 'simon' ? `${solved} Putaran` : m.id === 'stack' ? `${solved} Balok` : m.id === 'spaceShooter' ? `${solved} Asteroid` : `Tahap ${diff} • ${solved} Soal`}</span>
                         </div>
                         <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                             <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${pct}%"></div>
@@ -1051,6 +1056,7 @@
             gameState.challengeSalt = 0;
             resetSimonRecords();
             resetStackRecord();
+            resetSpaceShooterRecord();
             saveProgress();
             updateStarDisplay();
             closeParentalDashboard();
@@ -4191,6 +4197,249 @@
 
         document.addEventListener('visibilitychange', () => {
             if (document.hidden && gameState.currentMode === 'stack') pauseStack();
+        });
+
+        /* =========================================================================
+           SPACE SHOOTER: PENJAGA BINTANG
+           ========================================================================= */
+        const spaceRecordKey = 'balita_koding_space_shooter_record';
+        let spaceRecord = 0;
+        try {
+            const saved = Number(localStorage.getItem(spaceRecordKey));
+            if (Number.isSafeInteger(saved) && saved >= 0) spaceRecord = saved;
+        } catch (e) { /* Penyimpanan tidak tersedia. */ }
+        let activeSpace = null;
+        let spaceFrame = null;
+        const spaceKeys = new Set();
+
+        function resetSpaceShooterRecord() {
+            spaceRecord = 0;
+            try { localStorage.removeItem(spaceRecordKey); } catch (e) {}
+        }
+
+        function stopSpaceShooter() {
+            if (spaceFrame !== null) cancelAnimationFrame(spaceFrame);
+            spaceFrame = null;
+            spaceKeys.clear();
+            activeSpace = null;
+        }
+
+        function renderSpaceShooter() {
+            stopSpaceShooter();
+            document.getElementById('btn-home').style.visibility = 'visible';
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop text-center">
+                    <div class="text-6xl mb-3">🚀</div>
+                    <span class="bg-sky-100 text-sky-700 border-2 border-sky-200 px-3 py-1 rounded-full text-xs font-bold">PERMAINAN ENDLESS • SEMUA UMUR</span>
+                    <h1 class="text-3xl font-bold text-slate-800 mt-3">Space Shooter: Penjaga Bintang</h1>
+                    <p class="text-slate-600 mt-3">Lindungi pesawat dari asteroid yang datang dari segala arah!</p>
+                    <div class="w-full bg-white/90 rounded-3xl border-2 border-sky-200 p-4 mt-5 text-left text-sm text-slate-600 space-y-2">
+                        <p>👆 Sentuh dan geser di arena, arahkan mouse, atau gunakan panah kiri dan kanan untuk membidik. Pesawat menembak otomatis!</p>
+                        <p>💙 Kamu punya 3 nyawa. Asteroid datang semakin cepat seiring waktu.</p>
+                        <p>⭐ Dapatkan satu bintang setiap 10 asteroid. Jeda kapan saja jika perlu.</p>
+                    </div>
+                    <p class="text-amber-600 font-bold mt-4">🏆 Rekor: ${spaceRecord} asteroid</p>
+                    <button onclick="startSpaceShooter()" class="btn-game btn-blue w-full p-4 mt-4 rounded-2xl text-white text-xl font-bold border-2 border-white">▶️ Mulai bermain</button>
+                </div>`;
+        }
+
+        function startSpaceShooter() {
+            stopSpaceShooter();
+            playSFX('tap');
+            activeSpace = { phase: 'playing', angle: -Math.PI / 2, score: 0, lives: 3, elapsed: 0,
+                lastTime: null, spawnTimer: 0.8, shotTimer: 0, invulnerable: 0, asteroids: [], shots: [] };
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center">
+                    <div class="w-full flex items-center justify-between gap-2 mb-3">
+                        <span class="bg-sky-100 text-sky-800 border-2 border-sky-300 px-3 py-1 rounded-full text-sm font-bold">🚀 Space Shooter</span>
+                        <button id="space-pause" onclick="toggleSpacePause()" class="text-sm font-bold text-slate-600 bg-white px-3 py-2 rounded-xl border-2 border-slate-200">⏸ Jeda</button>
+                    </div>
+                    <div class="w-full grid grid-cols-3 gap-2 mb-3 text-center">
+                        <div class="bg-white rounded-2xl border-2 border-sky-200 p-2"><div class="text-xs text-slate-500">Skor</div><div id="space-score" class="text-xl font-bold text-sky-700">0</div></div>
+                        <div class="bg-white rounded-2xl border-2 border-rose-200 p-2"><div class="text-xs text-slate-500">Nyawa</div><div id="space-lives" class="text-xl font-bold text-rose-600">💙 3</div></div>
+                        <div class="bg-white rounded-2xl border-2 border-amber-200 p-2"><div class="text-xs text-slate-500">Rekor</div><div id="space-record" class="text-xl font-bold text-amber-600">${spaceRecord}</div></div>
+                    </div>
+                    <canvas id="space-canvas" width="360" height="360" role="img" aria-label="Arena luar angkasa. Arahkan pesawat dengan sentuhan, mouse, atau tombol panah kiri dan kanan." class="w-full block rounded-3xl border-4 border-white shadow-lg" style="touch-action: none"></canvas>
+                    <p id="space-status" role="status" aria-live="polite" class="text-sm font-bold text-slate-600 text-center mt-3 min-h-[20px]">Arahkan pesawat ke asteroid!</p>
+                    <div id="space-actions" class="w-full grid grid-cols-2 gap-3 mt-2">
+                        <button onclick="turnSpace(-1)" aria-label="Putar pesawat ke kiri" class="btn-game btn-blue p-3 rounded-2xl text-white font-bold border-2 border-white">↶ Kiri</button>
+                        <button onclick="turnSpace(1)" aria-label="Putar pesawat ke kanan" class="btn-game btn-blue p-3 rounded-2xl text-white font-bold border-2 border-white">Kanan ↷</button>
+                    </div>
+                </div>`;
+            const canvas = document.getElementById('space-canvas');
+            canvas.addEventListener('pointerdown', event => {
+                if (!activeSpace || activeSpace.phase !== 'playing') return;
+                canvas.setPointerCapture(event.pointerId);
+                aimSpace(event);
+            });
+            canvas.addEventListener('pointermove', event => {
+                if (event.pointerType === 'mouse' || canvas.hasPointerCapture(event.pointerId)) aimSpace(event);
+            });
+            drawSpace();
+            spaceFrame = requestAnimationFrame(animateSpace);
+        }
+
+        function aimSpace(event) {
+            if (!activeSpace || activeSpace.phase !== 'playing') return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            const x = (event.clientX - rect.left) / rect.width * 360 - 180;
+            const y = (event.clientY - rect.top) / rect.height * 360 - 180;
+            if (Math.hypot(x, y) > 5) activeSpace.angle = Math.atan2(y, x);
+        }
+
+        function turnSpace(direction) {
+            if (activeSpace && activeSpace.phase === 'playing') activeSpace.angle += direction * Math.PI / 6;
+        }
+
+        function spawnSpaceAsteroid() {
+            const angle = Math.random() * Math.PI * 2;
+            // Titik pada tepi arena, sehingga asteroid bisa datang dari segala arah.
+            const distance = 205 / Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)));
+            const radius = 13 + Math.random() * 7;
+            activeSpace.asteroids.push({ x: 180 + Math.cos(angle) * distance, y: 180 + Math.sin(angle) * distance,
+                vx: -Math.cos(angle), vy: -Math.sin(angle), radius, speed: 42 + activeSpace.elapsed * 0.65 });
+        }
+
+        function animateSpace(time) {
+            if (!activeSpace || activeSpace.phase !== 'playing' || gameState.currentMode !== 'spaceShooter') return;
+            const delta = activeSpace.lastTime === null ? 0 : Math.min((time - activeSpace.lastTime) / 1000, 0.05);
+            activeSpace.lastTime = time;
+            activeSpace.elapsed += delta;
+            activeSpace.invulnerable = Math.max(0, activeSpace.invulnerable - delta);
+            activeSpace.angle += ((spaceKeys.has('ArrowRight') ? 1 : 0) - (spaceKeys.has('ArrowLeft') ? 1 : 0)) * 3.5 * delta;
+            activeSpace.shotTimer -= delta;
+            if (activeSpace.shotTimer <= 0) {
+                const dx = Math.cos(activeSpace.angle), dy = Math.sin(activeSpace.angle);
+                activeSpace.shots.push({ x: 180 + dx * 22, y: 180 + dy * 22, vx: dx * 400, vy: dy * 400 });
+                activeSpace.shotTimer = 0.22;
+            }
+            activeSpace.spawnTimer -= delta;
+            if (activeSpace.spawnTimer <= 0) {
+                spawnSpaceAsteroid();
+                activeSpace.spawnTimer = Math.max(0.38, 1.65 - activeSpace.elapsed * 0.006);
+            }
+            activeSpace.shots.forEach(shot => { shot.x += shot.vx * delta; shot.y += shot.vy * delta; });
+            activeSpace.shots = activeSpace.shots.filter(shot => shot.x > -10 && shot.x < 370 && shot.y > -10 && shot.y < 370);
+            activeSpace.asteroids.forEach(asteroid => {
+                asteroid.x += asteroid.vx * asteroid.speed * delta;
+                asteroid.y += asteroid.vy * asteroid.speed * delta;
+            });
+            for (let i = activeSpace.asteroids.length - 1; i >= 0; i--) {
+                const asteroid = activeSpace.asteroids[i];
+                const hit = activeSpace.shots.findIndex(shot => Math.hypot(shot.x - asteroid.x, shot.y - asteroid.y) < asteroid.radius + 4);
+                if (hit !== -1) {
+                    activeSpace.shots.splice(hit, 1);
+                    activeSpace.asteroids.splice(i, 1);
+                    scoreSpaceHit();
+                } else if (Math.hypot(asteroid.x - 180, asteroid.y - 180) < asteroid.radius + 13) {
+                    activeSpace.asteroids.splice(i, 1);
+                    if (activeSpace.invulnerable <= 0) {
+                        activeSpace.lives--;
+                        activeSpace.invulnerable = 1.2;
+                        document.getElementById('space-lives').textContent = `💙 ${activeSpace.lives}`;
+                        playSFX('wrong');
+                        if (activeSpace.lives === 0) { finishSpaceShooter(); return; }
+                        document.getElementById('space-status').textContent = '💫 Pesawat terkena! Tetap semangat!';
+                    }
+                }
+            }
+            drawSpace();
+            spaceFrame = requestAnimationFrame(animateSpace);
+        }
+
+        function scoreSpaceHit() {
+            activeSpace.score++;
+            gameState.modeProgress.spaceShooter++;
+            if (activeSpace.score > spaceRecord) {
+                spaceRecord = activeSpace.score;
+                try { localStorage.setItem(spaceRecordKey, String(spaceRecord)); } catch (e) {}
+            }
+            if (activeSpace.score % 10 === 0) {
+                gameState.stars++;
+                updateStarDisplay();
+                playSFX('correct');
+                document.getElementById('space-status').textContent = '⭐ Hebat, kamu mendapat bintang!';
+            }
+            saveProgress();
+            document.getElementById('space-score').textContent = activeSpace.score;
+            document.getElementById('space-record').textContent = spaceRecord;
+        }
+
+        function drawSpace() {
+            if (!activeSpace) return;
+            const canvas = document.getElementById('space-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const sky = ctx.createLinearGradient(0, 0, 360, 360);
+            sky.addColorStop(0, '#111b45'); sky.addColorStop(1, '#312e81');
+            ctx.fillStyle = sky; ctx.fillRect(0, 0, 360, 360);
+            ctx.fillStyle = 'rgba(255,255,255,.65)';
+            for (let i = 0; i < 38; i++) {
+                const x = (i * 97 + 23) % 360, y = (i * 157 + 41) % 360;
+                ctx.beginPath(); ctx.arc(x, y, i % 6 === 0 ? 2 : 1, 0, Math.PI * 2); ctx.fill();
+            }
+            activeSpace.shots.forEach(shot => {
+                ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(shot.x, shot.y, 4, 0, Math.PI * 2); ctx.fill();
+            });
+            activeSpace.asteroids.forEach(asteroid => {
+                ctx.fillStyle = '#b7a39c'; ctx.strokeStyle = '#e7d5c8'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(asteroid.x, asteroid.y, asteroid.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#8d7b78'; ctx.beginPath(); ctx.arc(asteroid.x - asteroid.radius * 0.3, asteroid.y - asteroid.radius * 0.2, asteroid.radius * 0.2, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.save(); ctx.translate(180, 180); ctx.rotate(activeSpace.angle);
+            if (activeSpace.invulnerable > 0) ctx.globalAlpha = 0.55;
+            ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(-23, 0); ctx.lineTo(-12, 6); ctx.fill();
+            ctx.fillStyle = '#67e8f9'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-13, -14); ctx.lineTo(-8, 0); ctx.lineTo(-13, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#4338ca'; ctx.beginPath(); ctx.arc(2, 0, 4, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        function finishSpaceShooter() {
+            activeSpace.phase = 'finished';
+            spaceKeys.clear();
+            spaceFrame = null;
+            drawSpace();
+            document.getElementById('space-pause').disabled = true;
+            document.getElementById('space-status').textContent = `Permainan selesai! Skor: ${activeSpace.score} asteroid. 🏆 Rekor: ${spaceRecord}`;
+            document.getElementById('space-actions').className = 'w-full mt-2';
+            document.getElementById('space-actions').innerHTML = '<button onclick="startSpaceShooter()" class="btn-game btn-blue w-full p-3 rounded-2xl text-white text-lg font-bold border-2 border-white">🔄 Main lagi</button>';
+        }
+
+        function pauseSpaceShooter() {
+            if (!activeSpace || activeSpace.phase !== 'playing') return;
+            activeSpace.phase = 'paused';
+            spaceKeys.clear();
+            if (spaceFrame !== null) cancelAnimationFrame(spaceFrame);
+            spaceFrame = null;
+            document.getElementById('space-pause').textContent = '▶ Lanjut';
+            document.getElementById('space-status').textContent = '⏸️ Permainan dijeda. Tekan Lanjut saat siap.';
+        }
+
+        function toggleSpacePause() {
+            if (!activeSpace) return;
+            if (activeSpace.phase === 'playing') { pauseSpaceShooter(); return; }
+            if (activeSpace.phase !== 'paused' || document.hidden) return;
+            activeSpace.phase = 'playing';
+            activeSpace.lastTime = null;
+            document.getElementById('space-pause').textContent = '⏸ Jeda';
+            document.getElementById('space-status').textContent = 'Arahkan pesawat ke asteroid!';
+            spaceFrame = requestAnimationFrame(animateSpace);
+        }
+
+        document.addEventListener('keydown', event => {
+            if (!activeSpace || activeSpace.phase !== 'playing' || gameState.currentMode !== 'spaceShooter') return;
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                spaceKeys.add(event.key);
+            }
+        });
+        document.addEventListener('keyup', event => spaceKeys.delete(event.key));
+        window.addEventListener('blur', () => {
+            if (gameState.currentMode === 'spaceShooter') pauseSpaceShooter();
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && gameState.currentMode === 'spaceShooter') pauseSpaceShooter();
         });
 
         /* =========================================================================
