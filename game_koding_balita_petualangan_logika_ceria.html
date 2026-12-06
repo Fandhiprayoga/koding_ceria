@@ -405,6 +405,7 @@
             memoryMatch: 0,
             cardShuffle: 0,
             simon: 0,
+            stack: 0,
             patternGrid: 0
         };
 
@@ -513,6 +514,7 @@
             { id: 'memoryMatch', title: 'Intip & Cari Pasangan', subtitle: 'Ingat posisi kartu yang sama', icon: '🃏', color: 'btn-blue' },
             { id: 'cardShuffle', title: 'Kartu Flip & Shuffle', subtitle: 'Ingat kartu bintang yang berpindah', icon: '🃏', color: 'btn-purple' },
             { id: 'simon', title: 'Simon: Ingat Urutan', subtitle: 'Tantangan memori untuk semua umur', icon: '🧠', color: 'btn-green' },
+            { id: 'stack', title: 'Stack: Menara Ceria', subtitle: 'Susun balok setinggi mungkin!', icon: '🏗️', color: 'btn-orange' },
             { id: 'patternGrid', title: 'Pattern Grid', subtitle: 'Ingat kotak yang menyala', icon: '🟨', color: 'btn-blue' }
         ];
 
@@ -750,6 +752,7 @@
             playSFX('tap');
             clearActiveTimers();
             stopSimonGame();
+            stopStackGame();
             closeWinModal();
             closeWrongModal();
             gameState.currentMode = 'home';
@@ -761,6 +764,7 @@
             playSFX('tap');
             clearActiveTimers();
             stopSimonGame();
+            stopStackGame();
             closeWrongModal();
             gameState.currentMode = mode;
             gameState.isLocked = false;
@@ -803,6 +807,7 @@
             else if (m === 'memoryMatch') renderMemoryMatchGame();
             else if (m === 'cardShuffle') renderCardShuffleGame();
             else if (m === 'simon') renderSimonGame();
+            else if (m === 'stack') renderStackGame();
             else if (m === 'patternGrid') renderPatternGridGame();
             else renderHome();
         }
@@ -829,8 +834,8 @@
                             </div>
                         </div>
                         <div class="bg-black/20 px-2.5 py-1.5 rounded-2xl text-right shrink-0">
-                            <div class="text-xs font-bold">${m.id === 'simon' ? 'Endless' : `Tahap ${diff}`}</div>
-                            <div class="text-[11px] text-amber-200 font-bold">${m.id === 'simon' ? `✅ ${solved}` : `⭐ ${solved}`}</div>
+                            <div class="text-xs font-bold">${['simon', 'stack'].includes(m.id) ? 'Endless' : `Tahap ${diff}`}</div>
+                            <div class="text-[11px] text-amber-200 font-bold">${['simon', 'stack'].includes(m.id) ? `✅ ${solved}` : `⭐ ${solved}`}</div>
                         </div>
                     </button>
                 `;
@@ -932,7 +937,7 @@
                     <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3">
                         <div class="flex items-center justify-between mb-1">
                             <span class="font-bold text-sm text-slate-800">${m.icon} ${m.title}</span>
-                            <span class="text-xs font-bold text-sky-600">${m.id === 'simon' ? `${solved} Putaran` : `Tahap ${diff} • ${solved} Soal`}</span>
+                            <span class="text-xs font-bold text-sky-600">${m.id === 'simon' ? `${solved} Putaran` : m.id === 'stack' ? `${solved} Balok` : `Tahap ${diff} • ${solved} Soal`}</span>
                         </div>
                         <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                             <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${pct}%"></div>
@@ -1045,6 +1050,7 @@
             gameState.modeProgress = { ...defaultModeProgress };
             gameState.challengeSalt = 0;
             resetSimonRecords();
+            resetStackRecord();
             saveProgress();
             updateStarDisplay();
             closeParentalDashboard();
@@ -3989,6 +3995,202 @@
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden || !activeSimon || gameState.currentMode !== 'simon' || activeSimon.phase !== 'playing') return;
             pauseSimonSequence();
+        });
+
+        /* =========================================================================
+           STACK: MENARA TANPA BATAS
+           ========================================================================= */
+        const stackRecordKey = 'balita_koding_stack_record';
+        let stackRecord = 0;
+        try {
+            const saved = Number(localStorage.getItem(stackRecordKey));
+            if (Number.isSafeInteger(saved) && saved >= 0) stackRecord = saved;
+        } catch (e) { /* Penyimpanan tidak tersedia. */ }
+        let activeStack = null;
+        let stackFrame = null;
+        const stackColors = ['#fb7185', '#fb923c', '#fbbf24', '#34d399', '#38bdf8', '#818cf8', '#c084fc'];
+
+        function resetStackRecord() {
+            stackRecord = 0;
+            try { localStorage.removeItem(stackRecordKey); } catch (e) {}
+        }
+
+        function stopStackGame() {
+            if (stackFrame !== null) cancelAnimationFrame(stackFrame);
+            stackFrame = null;
+            activeStack = null;
+        }
+
+        function renderStackGame() {
+            stopStackGame();
+            document.getElementById('btn-home').style.visibility = 'visible';
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop text-center">
+                    <div class="text-6xl mb-3">🏗️</div>
+                    <span class="bg-orange-100 text-orange-700 border-2 border-orange-200 px-3 py-1 rounded-full text-xs font-bold">PERMAINAN ENDLESS • SEMUA UMUR</span>
+                    <h1 class="text-3xl font-bold text-slate-800 mt-3">Stack: Menara Ceria</h1>
+                    <p class="text-slate-600 mt-3">Ketuk saat balok sejajar untuk membangun menara setinggi mungkin!</p>
+                    <div class="w-full bg-white/90 rounded-3xl border-2 border-orange-200 p-4 mt-5 text-left text-sm text-slate-600 space-y-2">
+                        <p>👆 Ketuk arena atau tombol <b>Susun balok</b>.</p>
+                        <p>✂️ Bagian yang meleset terpotong. Jika tidak ada yang bertumpuk, permainan selesai.</p>
+                        <p>✨ Susunan tepat tidak mengurangi lebar. Dapatkan ⭐ setiap 5 balok!</p>
+                    </div>
+                    <p class="text-amber-600 font-bold mt-4">🏆 Rekor: ${stackRecord} balok</p>
+                    <button onclick="startStack()" class="btn-game btn-orange w-full p-4 mt-4 rounded-2xl text-white text-xl font-bold border-2 border-white">▶️ Mulai bermain</button>
+                </div>`;
+        }
+
+        function startStack() {
+            stopStackGame();
+            playSFX('tap');
+            activeStack = {
+                blocks: [{ x: 90, width: 180, color: '#64748b' }],
+                moving: { x: 0, width: 180, direction: 1 },
+                debris: [], score: 0, phase: 'playing', lastTime: null
+            };
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center">
+                    <div class="w-full flex items-center justify-between gap-2 mb-3">
+                        <span class="bg-orange-100 text-orange-800 border-2 border-orange-300 px-3 py-1 rounded-full text-sm font-bold">🏗️ Stack Endless</span>
+                        <button id="stack-pause" onclick="toggleStackPause()" class="text-sm font-bold text-slate-600 bg-white px-3 py-2 rounded-xl border-2 border-slate-200">⏸ Jeda</button>
+                    </div>
+                    <div class="w-full grid grid-cols-2 gap-3 mb-3 text-center">
+                        <div class="bg-white rounded-2xl border-2 border-sky-200 p-2"><div class="text-xs text-slate-500">Tinggi menara</div><div id="stack-score" class="text-xl font-bold text-sky-700">0</div></div>
+                        <div class="bg-white rounded-2xl border-2 border-amber-200 p-2"><div class="text-xs text-slate-500">Rekor</div><div id="stack-record" class="text-xl font-bold text-amber-600">🏆 ${stackRecord}</div></div>
+                    </div>
+                    <button id="stack-board" onclick="placeStackBlock()" aria-label="Arena menara: tekan untuk menyusun balok" class="w-full rounded-3xl overflow-hidden border-4 border-white shadow-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-sky-600" style="touch-action: manipulation; line-height: 0">
+                        <canvas id="stack-canvas" width="360" height="400" class="w-full block" aria-hidden="true"></canvas>
+                    </button>
+                    <p id="stack-status" role="status" aria-live="polite" class="text-sm font-bold text-slate-600 text-center mt-3 min-h-[20px]">Ketuk saat balok sejajar!</p>
+                    <div id="stack-actions" class="w-full mt-3">
+                        <button id="stack-place" onclick="placeStackBlock()" class="btn-game btn-orange w-full p-3 rounded-2xl text-white text-lg font-bold border-2 border-white">👇 Susun balok</button>
+                    </div>
+                </div>`;
+            drawStack();
+            stackFrame = requestAnimationFrame(animateStack);
+        }
+
+        function drawStack() {
+            if (!activeStack) return;
+            const canvas = document.getElementById('stack-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const sky = ctx.createLinearGradient(0, 0, 0, 400);
+            sky.addColorStop(0, '#dbeafe');
+            sky.addColorStop(1, '#fef3c7');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, 360, 400);
+            ctx.fillStyle = 'rgba(255,255,255,.55)';
+            [[48, 65, 24], [300, 110, 30], [240, 40, 16]].forEach(([x, y, r]) => {
+                ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.fillStyle = '#d1fae5';
+            ctx.fillRect(0, 380, 360, 20);
+            const blocks = activeStack.blocks;
+            const bottom = 376;
+            function block(x, y, width, color) {
+                ctx.fillStyle = color;
+                ctx.fillRect(x, y, width, 23);
+                ctx.fillStyle = 'rgba(255,255,255,.3)';
+                ctx.fillRect(x, y, width, 4);
+                ctx.fillStyle = 'rgba(15,23,42,.13)';
+                ctx.fillRect(x, y + 19, width, 4);
+            }
+            blocks.forEach((item, index) => block(item.x, bottom - index * 24 - 23, item.width, item.color));
+            const movingY = bottom - blocks.length * 24 - 23;
+            activeStack.debris.forEach(item => block(item.x, item.y, item.width, item.color));
+            if (activeStack.phase !== 'finished') {
+                const top = blocks[blocks.length - 1];
+                ctx.fillStyle = 'rgba(255,255,255,.4)';
+                ctx.fillRect(top.x, movingY, top.width, 23);
+                block(activeStack.moving.x, movingY, activeStack.moving.width, stackColors[activeStack.score % stackColors.length]);
+            }
+        }
+
+        function animateStack(time) {
+            if (!activeStack || activeStack.phase !== 'playing' || gameState.currentMode !== 'stack') return;
+            const delta = activeStack.lastTime === null ? 0 : Math.min((time - activeStack.lastTime) / 1000, 0.05);
+            activeStack.lastTime = time;
+            const moving = activeStack.moving;
+            moving.x += moving.direction * Math.min(250, 110 + activeStack.score * 2.5) * delta;
+            const right = 360 - moving.width;
+            if (moving.x >= right) { moving.x = right; moving.direction = -1; }
+            if (moving.x <= 0) { moving.x = 0; moving.direction = 1; }
+            activeStack.debris.forEach(item => { item.y += item.velocity * delta; item.velocity += 650 * delta; });
+            activeStack.debris = activeStack.debris.filter(item => item.y < 400);
+            drawStack();
+            stackFrame = requestAnimationFrame(animateStack);
+        }
+
+        function placeStackBlock() {
+            if (!activeStack || activeStack.phase !== 'playing' || gameState.currentMode !== 'stack') return;
+            const top = activeStack.blocks[activeStack.blocks.length - 1];
+            const moving = activeStack.moving;
+            const color = stackColors[activeStack.score % stackColors.length];
+            const perfect = Math.abs(moving.x - top.x) <= 3;
+            const left = perfect ? top.x : Math.max(top.x, moving.x);
+            const right = perfect ? top.x + top.width : Math.min(top.x + top.width, moving.x + moving.width);
+            const width = right - left;
+            if (width <= 0) {
+                activeStack.phase = 'finished';
+                if (stackFrame !== null) cancelAnimationFrame(stackFrame);
+                stackFrame = null;
+                playSFX('wrong');
+                drawStack();
+                document.getElementById('stack-status').textContent = `Menara selesai! Kamu menyusun ${activeStack.score} balok. 🏆 Rekor: ${stackRecord}`;
+                document.getElementById('stack-pause').disabled = true;
+                document.getElementById('stack-board').disabled = true;
+                document.getElementById('stack-actions').innerHTML = '<button onclick="startStack()" class="btn-game btn-orange w-full p-3 rounded-2xl text-white text-lg font-bold border-2 border-white">🔄 Main lagi</button>';
+                return;
+            }
+            const cut = moving.width - width;
+            if (!perfect && cut > 0) {
+                activeStack.debris.push({ x: moving.x < top.x ? moving.x : right, y: 376 - activeStack.blocks.length * 24 - 23, width: cut, color, velocity: 50 });
+            }
+            activeStack.blocks.push({ x: left, width, color });
+            if (activeStack.blocks.length > 12) activeStack.blocks.shift();
+            activeStack.score++;
+            gameState.modeProgress.stack++;
+            if (activeStack.score > stackRecord) {
+                stackRecord = activeStack.score;
+                try { localStorage.setItem(stackRecordKey, String(stackRecord)); } catch (e) {}
+            }
+            const earnedStar = activeStack.score % 5 === 0;
+            if (earnedStar) { gameState.stars++; updateStarDisplay(); }
+            saveProgress();
+            playSFX('correct');
+            document.getElementById('stack-score').textContent = activeStack.score;
+            document.getElementById('stack-record').textContent = `🏆 ${stackRecord}`;
+            document.getElementById('stack-status').textContent = earnedStar ? '⭐ Hebat, kamu mendapat bintang!' : perfect ? '✨ Tepat sekali! Lebar balok tetap utuh.' : '👍 Bagus! Susun balok berikutnya.';
+            const direction = activeStack.score % 2 === 0 ? 1 : -1;
+            activeStack.moving = { x: direction === 1 ? 0 : 360 - width, width, direction };
+            drawStack();
+        }
+
+        function pauseStack() {
+            if (!activeStack || activeStack.phase !== 'playing') return;
+            activeStack.phase = 'paused';
+            if (stackFrame !== null) cancelAnimationFrame(stackFrame);
+            stackFrame = null;
+            document.getElementById('stack-pause').textContent = '▶ Lanjut';
+            document.getElementById('stack-place').disabled = true;
+            document.getElementById('stack-status').textContent = '⏸️ Permainan dijeda. Tekan Lanjut saat siap.';
+        }
+
+        function toggleStackPause() {
+            if (!activeStack) return;
+            if (activeStack.phase === 'playing') { pauseStack(); return; }
+            if (activeStack.phase !== 'paused' || document.hidden) return;
+            activeStack.phase = 'playing';
+            activeStack.lastTime = null;
+            document.getElementById('stack-pause').textContent = '⏸ Jeda';
+            document.getElementById('stack-place').disabled = false;
+            document.getElementById('stack-status').textContent = 'Ketuk saat balok sejajar!';
+            stackFrame = requestAnimationFrame(animateStack);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && gameState.currentMode === 'stack') pauseStack();
         });
 
         /* =========================================================================
