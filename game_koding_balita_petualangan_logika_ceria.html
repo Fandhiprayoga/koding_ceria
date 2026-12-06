@@ -142,6 +142,26 @@
             outline: 4px solid #0f172a;
             outline-offset: 3px;
         }
+        .pattern-grid-cell {
+            aspect-ratio: 1;
+            min-width: 0;
+            transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        .pattern-grid-cell.is-lit {
+            background: linear-gradient(145deg, #fde047, #fb923c);
+            color: #7c2d12;
+            box-shadow: inset 0 0 0 4px #fff, 0 0 20px rgba(251, 191, 36, 0.8);
+            transform: scale(1.04);
+        }
+        .pattern-grid-cell.is-selected {
+            background: linear-gradient(145deg, #86efac, #22c55e);
+            color: white;
+            box-shadow: inset 0 0 0 4px #fff, 0 4px 0 #15803d;
+        }
+        .pattern-grid-cell:focus-visible {
+            outline: 4px solid #0f172a;
+            outline-offset: 2px;
+        }
     </style>
 </head>
 <body class="bg-playful min-h-[100dvh] w-full flex flex-col items-center justify-between text-slate-800 relative">
@@ -384,7 +404,8 @@
             treasure: 0,
             memoryMatch: 0,
             cardShuffle: 0,
-            simon: 0
+            simon: 0,
+            patternGrid: 0
         };
 
         const defaultEmojiNumberSettings = { seconds: [60, 45, 35] };
@@ -491,7 +512,8 @@
             { id: 'treasure',    title: 'Harta Karun',      subtitle: 'Ikuti panah, temukan harta', icon: '💎', color: 'btn-orange' },
             { id: 'memoryMatch', title: 'Intip & Cari Pasangan', subtitle: 'Ingat posisi kartu yang sama', icon: '🃏', color: 'btn-blue' },
             { id: 'cardShuffle', title: 'Kartu Flip & Shuffle', subtitle: 'Ingat kartu bintang yang berpindah', icon: '🃏', color: 'btn-purple' },
-            { id: 'simon', title: 'Simon: Ingat Urutan', subtitle: 'Tantangan memori untuk semua umur', icon: '🧠', color: 'btn-green' }
+            { id: 'simon', title: 'Simon: Ingat Urutan', subtitle: 'Tantangan memori untuk semua umur', icon: '🧠', color: 'btn-green' },
+            { id: 'patternGrid', title: 'Pattern Grid', subtitle: 'Ingat kotak yang menyala', icon: '🟨', color: 'btn-blue' }
         ];
 
         // Menentukan tahap kesulitan (1: Mudah, 2: Sedang, 3: Pintar) secara otomatis
@@ -781,6 +803,7 @@
             else if (m === 'memoryMatch') renderMemoryMatchGame();
             else if (m === 'cardShuffle') renderCardShuffleGame();
             else if (m === 'simon') renderSimonGame();
+            else if (m === 'patternGrid') renderPatternGridGame();
             else renderHome();
         }
 
@@ -1915,6 +1938,120 @@
                     );
                 }, 350);
             }
+        }
+
+        /* =========================================================================
+           GAME: PATTERN GRID (INGAT KOTAK YANG MENYALA)
+           ========================================================================= */
+        let activePatternGridChallenge = null;
+
+        function renderPatternGridGame() {
+            document.getElementById('btn-home').style.visibility = 'visible';
+            const solved = gameState.modeProgress.patternGrid || 0;
+            const diff = getAutoDifficulty('patternGrid');
+            const badge = getDifficultyBadge(diff);
+            const gridSize = diff === 1 ? 3 : diff === 2 ? 4 : 5;
+            const litCount = diff === 1 ? 3 : diff === 2 ? 5 : 7;
+            const revealMs = diff === 1 ? 3000 : diff === 2 ? 2600 : 2200;
+            const litCells = new Set();
+            while (litCells.size < litCount) {
+                litCells.add(randomInt(0, gridSize * gridSize - 1));
+            }
+            activePatternGridChallenge = {
+                gridSize,
+                litCells,
+                selectedCells: new Set(),
+                recalling: false
+            };
+            gameState.isLocked = true;
+
+            appContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center animate-pop">
+                    <div class="flex flex-wrap justify-center items-center gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
+                    </div>
+                    <div class="w-full bg-white/95 px-4 py-3 rounded-2xl shadow-sm border-2 border-sky-200 mb-3 text-center">
+                        <h2 class="text-lg font-bold text-slate-700">Ingat kotak yang menyala! ✨</h2>
+                        <p id="pattern-grid-instruction" class="text-sm text-sky-700 font-medium" aria-live="polite">Perhatikan baik-baik... 👀</p>
+                        <p class="text-xs text-slate-500 mt-1">${gridSize} × ${gridSize} kotak • ${litCount} kotak menyala</p>
+                    </div>
+                    <div id="pattern-grid-board" class="grid gap-2 sm:gap-3 w-full max-w-[340px] p-2.5 bg-sky-100 border-4 border-white rounded-3xl shadow-lg"
+                        style="grid-template-columns: repeat(${gridSize}, minmax(0, 1fr))" aria-label="Grid ${gridSize} kali ${gridSize}">
+                        ${Array.from({ length: gridSize * gridSize }, (_, index) => `
+                            <button type="button" id="pattern-grid-cell-${index}" onclick="togglePatternGridCell(${index})"
+                                aria-label="Kotak baris ${Math.floor(index / gridSize) + 1}, kolom ${index % gridSize + 1}"
+                                aria-pressed="false" disabled
+                                class="pattern-grid-cell rounded-xl sm:rounded-2xl border-4 border-white bg-white shadow-md text-2xl sm:text-3xl font-bold disabled:cursor-default ${litCells.has(index) ? 'is-lit' : ''}">
+                                ${litCells.has(index) ? '⭐' : ''}
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div class="w-full max-w-[340px] mt-3 bg-white/90 rounded-2xl p-3 text-center">
+                        <p id="pattern-grid-selection" class="text-sm font-bold text-slate-600 mb-2" aria-live="polite">Tunggu sampai kotak tertutup...</p>
+                        <button id="pattern-grid-submit" type="button" onclick="checkPatternGridAnswer()" disabled
+                            class="btn-game btn-green w-full py-3 rounded-2xl text-white text-lg font-bold border-2 border-white disabled:opacity-50 disabled:cursor-not-allowed">
+                            ✅ Periksa Jawaban
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            gameState.activeTimer = setTimeout(() => {
+                gameState.activeTimer = null;
+                const challenge = activePatternGridChallenge;
+                if (gameState.currentMode !== 'patternGrid' || !challenge) return;
+                challenge.recalling = true;
+                gameState.isLocked = false;
+                for (let index = 0; index < gridSize * gridSize; index++) {
+                    const cell = document.getElementById(`pattern-grid-cell-${index}`);
+                    cell.disabled = false;
+                    cell.classList.remove('is-lit');
+                    cell.textContent = '';
+                }
+                document.getElementById('pattern-grid-instruction').textContent = 'Sekarang pilih semua kotak yang tadi menyala!';
+                document.getElementById('pattern-grid-selection').textContent = `Pilihan: 0 dari ${litCount} kotak`;
+                document.getElementById('pattern-grid-submit').disabled = false;
+                playSFX('tap');
+            }, revealMs);
+        }
+
+        function togglePatternGridCell(index) {
+            const challenge = activePatternGridChallenge;
+            if (gameState.isLocked || !challenge || !challenge.recalling) return;
+            const cell = document.getElementById(`pattern-grid-cell-${index}`);
+            if (challenge.selectedCells.has(index)) {
+                challenge.selectedCells.delete(index);
+                cell.classList.remove('is-selected');
+                cell.textContent = '';
+                cell.setAttribute('aria-pressed', 'false');
+            } else {
+                challenge.selectedCells.add(index);
+                cell.classList.add('is-selected');
+                cell.textContent = '⭐';
+                cell.setAttribute('aria-pressed', 'true');
+            }
+            document.getElementById('pattern-grid-selection').textContent =
+                `Pilihan: ${challenge.selectedCells.size} dari ${challenge.litCells.size} kotak`;
+            playSFX('tap');
+        }
+
+        function checkPatternGridAnswer() {
+            const challenge = activePatternGridChallenge;
+            if (gameState.isLocked || !challenge || !challenge.recalling) return;
+            const correct = challenge.selectedCells.size === challenge.litCells.size &&
+                [...challenge.litCells].every(index => challenge.selectedCells.has(index));
+            if (correct) {
+                triggerWin('Hebat! Kamu berhasil mengingat semua kotak yang menyala!');
+                return;
+            }
+
+            const answerCells = Array.from({ length: challenge.gridSize * challenge.gridSize }, (_, index) => {
+                const isLit = challenge.litCells.has(index);
+                return `<div class="aspect-square rounded-md flex items-center justify-center text-sm ${isLit ? 'bg-amber-300 text-amber-900' : 'bg-slate-100'}">${isLit ? '⭐' : ''}</div>`;
+            }).join('');
+            const answerGrid = `<div class="grid gap-1 w-full max-w-[220px] mx-auto" style="grid-template-columns: repeat(${challenge.gridSize}, minmax(0, 1fr))">${answerCells}</div>`;
+            triggerWrong('Belum sama, yuk lihat lagi pola kotak yang menyala!', answerGrid);
         }
 
         /* =========================================================================
