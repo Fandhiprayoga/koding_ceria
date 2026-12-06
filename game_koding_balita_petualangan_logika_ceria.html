@@ -691,6 +691,9 @@
             const prevMemoryLevel = mode === 'memoryMatch'
                 ? getMemoryMatchDifficulty(gameState.modeProgress.memoryMatch || 0).challengeLevel
                 : null;
+            const prevPatternLevel = mode === 'pattern'
+                ? getPatternDifficulty(gameState.modeProgress.pattern || 0).challengeLevel
+                : null;
             gameState.stars += 1;
             gameState.modeProgress[mode] = (gameState.modeProgress[mode] || 0) + 1;
             const newDiff = getAutoDifficulty(mode);
@@ -699,6 +702,9 @@
                 : null;
             const newMemoryLevel = mode === 'memoryMatch'
                 ? getMemoryMatchDifficulty(gameState.modeProgress.memoryMatch).challengeLevel
+                : null;
+            const newPatternLevel = mode === 'pattern'
+                ? getPatternDifficulty(gameState.modeProgress.pattern).challengeLevel
                 : null;
             saveProgress();
             updateStarDisplay();
@@ -709,6 +715,8 @@
                 sub.textContent = `🚀 Tantangan Shuffle naik ke level ${newCardShuffleLevel}! ${subtitleText}`;
             } else if (mode === 'memoryMatch' && prevDiff === 3 && newMemoryLevel > prevMemoryLevel) {
                 sub.textContent = `🚀 Tantangan Pasangan naik ke level ${newMemoryLevel}! ${subtitleText}`;
+            } else if (mode === 'pattern' && prevDiff === 3 && newPatternLevel > prevPatternLevel) {
+                sub.textContent = `🚀 Tantangan Kereta naik ke level ${newPatternLevel}! ${subtitleText}`;
             } else if (newDiff > prevDiff) {
                 sub.textContent = `🎉 Naik ke Tahap ${newDiff}! ${subtitleText}`;
             } else {
@@ -1097,15 +1105,45 @@
             ['🔺', '🟦', '🟢', '🟡']
         ];
 
+        // Setelah tahap Pintar, naik setiap 10 soal; level 4 tetap berlanjut tanpa batas.
+        function getPatternDifficulty(solved) {
+            return { challengeLevel: Math.min(4, Math.floor(Math.max(0, solved - 6) / 10) + 1) };
+        }
+
+        const endlessPatternMotifs = {
+            2: [[0, 1, 2], [0, 0, 1, 2], [0, 1, 1, 2], [0, 1, 2, 1]],
+            3: [[0, 1, 2, 3], [0, 2, 1, 3], [0, 1, 3, 2]],
+            4: [[0, 0, 1, 2, 3], [0, 1, 1, 2, 3], [0, 1, 2, 2, 3], [0, 1, 2, 3, 1]]
+        };
+
+        function generateEndlessPattern(challengeLevel) {
+            const motifs = endlessPatternMotifs[challengeLevel];
+            const motif = motifs[Math.floor(Math.random() * motifs.length)];
+            const theme = shuffleItems(patternEmojiThemes[Math.floor(Math.random() * patternEmojiThemes.length)]);
+            // Dua pengulangan utuh selalu terlihat agar jawaban dapat disimpulkan.
+            const sequence = [...motif, ...motif, ...motif];
+            const target = Math.random() < 0.5
+                ? motif.length + Math.floor(Math.random() * motif.length)
+                : sequence.length - 1;
+            const answer = theme[sequence[target]];
+            sequence[target] = null;
+            return {
+                seq: sequence.map(item => item === null ? null : theme[item]),
+                answer,
+                options: shuffleItems(theme)
+            };
+        }
+
         function renderPatternGame() {
             document.getElementById('btn-home').style.visibility = 'visible';
             const solved = gameState.modeProgress.pattern || 0;
             const diff = getAutoDifficulty('pattern');
             const badge = getDifficultyBadge(diff);
+            const challengeLevel = getPatternDifficulty(solved).challengeLevel;
             const list = patternLevelsByDiff[diff];
             const template = list[(solved + gameState.challengeSalt) % list.length];
             const theme = diff === 3 ? shuffleItems(patternEmojiThemes[Math.floor(Math.random() * patternEmojiThemes.length)]) : null;
-            const level = diff === 3 ? {
+            const level = diff === 3 && challengeLevel > 1 ? generateEndlessPattern(challengeLevel) : diff === 3 ? {
                 seq: template.seq.map(item => item === null ? null : theme[item]),
                 answer: theme[template.answer],
                 options: theme
@@ -1117,8 +1155,9 @@
 
             appContainer.innerHTML = `
                 <div class="w-full flex flex-col items-center animate-pop">
-                    <div class="flex items-center gap-2 mb-2">
+                    <div class="flex flex-wrap justify-center items-center gap-2 mb-2">
                         <span class="px-3 py-1 rounded-full text-xs font-bold border ${badge.color}">${badge.label}</span>
+                        ${diff === 3 ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-orange-100 border border-orange-300 text-orange-700">🚂 Endless • Level ${challengeLevel}</span>` : ''}
                         <span class="px-3 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600">Soal #${solved + 1}</span>
                     </div>
 
@@ -1158,6 +1197,7 @@
 
         function checkPatternAnswer(btnEl, selected, correct) {
             if (gameState.isLocked) return;
+            gameState.isLocked = true;
             if (selected === correct) {
                 playSFX('correct');
                 const slot = document.getElementById('pattern-target-slot');
